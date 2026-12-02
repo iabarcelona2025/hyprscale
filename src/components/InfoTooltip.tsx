@@ -108,7 +108,7 @@ export const HoverTooltip: React.FC<HoverTooltipProps> = ({
                     ? 'translateY(0)'
                     : 'translateY(-4px)',
             }}
-            className={`z-[9999] max-w-[240px] px-[10px] py-[8px] rounded-[4px] bg-[#1c1c22] border border-[#32323a] shadow-[0_10px_28px_rgba(0,0,0,0.65)] font-sans text-[12px] leading-[1.45] text-[#e4e4e7] pointer-events-none transition-[opacity,transform] duration-150 ease-out ${
+            className={`z-[9999] max-w-[240px] px-[10px] py-[8px] rounded-[4px] bg-[#1c1c22] border border-[#32323a] shadow-[0_10px_28px_rgba(0,0,0,0.65)] font-sans text-[10px] leading-[1.45] text-[#e4e4e7] pointer-events-none transition-[opacity,transform] duration-150 ease-out ${
               visible ? 'opacity-100' : 'opacity-0'
             }`}
           >
