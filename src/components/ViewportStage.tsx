@@ -1,0 +1,971 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ChevronsLeftRight,
+  Crop,
+  Grid,
+  Image as ImageIcon,
+  Maximize2,
+  Square,
+  Upload,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import type {
+  BeforeScaleMode,
+  CropRegion,
+  InferencePhase,
+  InferenceTelemetry,
+  SourceImageData,
+  TileRect,
+  ViewMode,
+} from '../types/upscaler';
+import { BUILTIN_SAMPLES } from '../lib/samples';
+import { SCALE_FACTOR } from '../lib/onnxEngine';
+
+function formatHudSeconds(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '0s';
+  const totalSecs = Math.floor(ms / 1000);
+  if (totalSecs < 60) {
+    return `${totalSecs}s`;
+  }
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  return `${mins}m ${secs.toString().padStart(2, '0')}s`;
+}
+
+interface ViewportStageProps {
+  sourceImage: SourceImageData | null;
+  isLoadingImage: boolean;
+  outputCanvasRef: React.RefObject<HTMLCanvasElement | null>;
+  outputVersion: number;
+  hasOutput: boolean;
+  hasModel: boolean;
+  phase: InferencePhase;
+  tiles: TileRect[];
+  telemetry: InferenceTelemetry;
+  statusText: string | null;
+  cropMode: boolean;
+  cropRegion: CropRegion | null;
+  outputRegion: CropRegion | null;
+  editingCrop: boolean;
+  onChangeCropOrigin: (x: number, y: number) => void;
+  onSetEditingCrop: (editing: boolean) => void;
+  onCancelUpscale: () => void;
+  onDropFile: (file: File) => void;
+  onClearImage: () => void;
+  onSelectSample: (sampleId: string) => void;
+}
+
+const ZOOM_PRESETS = [
+  { id: 'fit', label: 'Fit' },
+  { id: '1', label: '100%' },
+  { id: '2', label: '200%' },
+  { id: '4', label: '400%' },
+] as const;
+
+export const ViewportStage: React.FC<ViewportStageProps> = ({
+  sourceImage,
+  isLoadingImage,
+  outputCanvasRef,
+  outputVersion,
+  hasOutput,
+  hasModel,
+  phase,
+  tiles,
+  telemetry,
+  statusText,
+  cropMode,
+  cropRegion,
+  outputRegion,
+  editingCrop,
+  onChangeCropOrigin,
+  onSetEditingCrop,
+  onCancelUpscale,
+  onDropFile,
+  onClearImage,
+  onSelectSample,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const beforeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const stageFileInputRef = useRef<HTMLInputElement>(null);
+
+  const [zoom, setZoom] = useState<number>(1);
+  const [isFitMode, setIsFitMode] = useState<boolean>(true);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [splitPercent, setSplitPercent] = useState<number>(50);
+  const [viewMode, setViewMode] = useState<ViewMode>('split');
+  const [beforeScaleMode, setBeforeScaleMode] = useState<BeforeScaleMode>('bicubic');
+  const [showTileGrid, setShowTileGrid] = useState<boolean>(true);
+  const [isDraggingStage, setIsDraggingStage] = useState<boolean>(false);
+  const [stageDragOver, setStageDragOver] = useState<boolean>(false);
+
+  const dragStateRef = useRef<{
+    type: 'pan' | 'split' | 'crop' | null;
+    startClientX: number;
+    startClientY: number;
+    startPanX: number;
+    startPanY: number;
+    startCropX: number;
+    startCropY: number;
+  }>({
+    type: null,
+    startClientX: 0,
+    startClientY: 0,
+    startPanX: 0,
+    startPanY: 0,
+    startCropX: 0,
+    startCropY: 0,
+  });
+
+  const stageFrameRef = useRef<HTMLDivElement>(null);
+
+  const isRunning = phase === 'running';
+  const showComparator = Boolean((hasOutput || isRunning) && outputRegion && !editingCrop);
+
+  // Stage coordinate space:
+  // - Comparator mode: exact 4x output pixel dimensions (e.g. 2048x2048 or 1024x1024 for crop)
+  // - Source / Crop-Editor mode: original source pixel dimensions (for crisp 1:1 crop picking)
+  const stageW = showComparator
+    ? outputRegion!.width * SCALE_FACTOR
+    : sourceImage?.width ?? 0;
+  const stageH = showComparator
+    ? outputRegion!.height * SCALE_FACTOR
+    : sourceImage?.height ?? 0;
+
+  const computeFitZoom = useCallback(
+    (w: number, h: number): number => {
+      const container = containerRef.current;
+      if (!container || w <= 0 || h <= 0) return 1;
+      const padding = 56;
+      const availW = Math.max(120, container.clientWidth - padding);
+      const availH = Math.max(120, container.clientHeight - padding);
+      return Math.min(availW / w, availH / h, 4);
+    },
+    []
+  );
+
+  const applyFit = useCallback(() => {
+    if (stageW <= 0 || stageH <= 0) return;
+    const fitZ = computeFitZoom(stageW, stageH);
+    setZoom(fitZ);
+    setPan({ x: 0, y: 0 });
+    setIsFitMode(true);
+  }, [computeFitZoom, stageW, stageH]);
+
+  // Auto-fit when image or stage mode changes
+  useEffect(() => {
+    if (stageW > 0 && stageH > 0) {
+      applyFit();
+    }
+  }, [stageW, stageH, sourceImage?.id, showComparator, applyFit]);
+
+  // Refit on window resize when in Fit mode
+  useEffect(() => {
+    if (!isFitMode) return;
+    const handleResize = () => {
+      if (stageW > 0 && stageH > 0) {
+        setZoom(computeFitZoom(stageW, stageH));
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isFitMode, stageW, stageH, computeFitZoom]);
+
+  // Render the Before canvas cleanly (full source in source mode, or exact cropped region in comparator mode)
+  useEffect(() => {
+    const canvas = beforeCanvasRef.current;
+    if (!canvas || !sourceImage) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (showComparator && outputRegion) {
+      // Draw the source region at its native source pixel resolution;
+      // CSS width/height scales it to exact 4x stageW/stageH with either bicubic (auto) or nearest (pixelated)
+      // OR draw directly onto 4x canvas using imageSmoothingEnabled for consistent cross-browser Nearest vs Bicubic!
+      canvas.width = outputRegion.width * SCALE_FACTOR;
+      canvas.height = outputRegion.height * SCALE_FACTOR;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = beforeScaleMode === 'bicubic';
+      if (beforeScaleMode === 'bicubic') {
+        ctx.imageSmoothingQuality = 'high';
+      }
+      ctx.drawImage(
+        sourceImage.canvas,
+        outputRegion.x,
+        outputRegion.y,
+        outputRegion.width,
+        outputRegion.height,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+    } else {
+      canvas.width = sourceImage.width;
+      canvas.height = sourceImage.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(sourceImage.canvas, 0, 0);
+    }
+  }, [sourceImage, showComparator, outputRegion, beforeScaleMode]);
+
+  // Wheel zoom around cursor
+  const handleWheel = (e: React.WheelEvent) => {
+    if (!sourceImage) return;
+    e.preventDefault();
+    const container = containerRef.current;
+    if (!container) return;
+
+    const rect = container.getBoundingClientRect();
+    const cursorX = e.clientX - rect.left - rect.width / 2;
+    const cursorY = e.clientY - rect.top - rect.height / 2;
+
+    const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    const nextZoom = Math.max(0.1, Math.min(8, zoom * zoomFactor));
+    const ratio = nextZoom / zoom;
+
+    setZoom(nextZoom);
+    setIsFitMode(false);
+    setPan((prev) => ({
+      x: cursorX - (cursorX - prev.x) * ratio,
+      y: cursorY - (cursorY - prev.y) * ratio,
+    }));
+  };
+
+  // Pointer handlers for Pan / Split Divider / Crop Box
+  const handleStagePointerDown = (e: React.PointerEvent) => {
+    if (!sourceImage || e.button !== 0) return;
+    dragStateRef.current = {
+      type: 'pan',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPanX: pan.x,
+      startPanY: pan.y,
+      startCropX: 0,
+      startCropY: 0,
+    };
+    setIsDraggingStage(true);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleSplitPointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    dragStateRef.current = {
+      type: 'split',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPanX: pan.x,
+      startPanY: pan.y,
+      startCropX: 0,
+      startCropY: 0,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleCropPointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    if (!cropRegion || isRunning || e.button !== 0) return;
+    dragStateRef.current = {
+      type: 'crop',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPanX: pan.x,
+      startPanY: pan.y,
+      startCropX: cropRegion.x,
+      startCropY: cropRegion.y,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    const drag = dragStateRef.current;
+    if (!drag.type) return;
+
+    if (drag.type === 'pan') {
+      const dx = e.clientX - drag.startClientX;
+      const dy = e.clientY - drag.startClientY;
+      setPan({ x: drag.startPanX + dx, y: drag.startPanY + dy });
+      return;
+    }
+
+    if (drag.type === 'split') {
+      const frame = stageFrameRef.current;
+      if (!frame) return;
+      const rect = frame.getBoundingClientRect();
+      const pct = ((e.clientX - rect.left) / rect.width) * 100;
+      setSplitPercent(Math.max(0, Math.min(100, pct)));
+      return;
+    }
+
+    if (drag.type === 'crop' && sourceImage && cropRegion) {
+      const dxSrc = (e.clientX - drag.startClientX) / zoom;
+      const dySrc = (e.clientY - drag.startClientY) / zoom;
+      const maxX = Math.max(0, sourceImage.width - cropRegion.width);
+      const maxY = Math.max(0, sourceImage.height - cropRegion.height);
+      const nextX = Math.max(0, Math.min(maxX, Math.round(drag.startCropX + dxSrc)));
+      const nextY = Math.max(0, Math.min(maxY, Math.round(drag.startCropY + dySrc)));
+      onChangeCropOrigin(nextX, nextY);
+    }
+  };
+
+  const handlePointerUp = () => {
+    dragStateRef.current.type = null;
+    setIsDraggingStage(false);
+  };
+
+  const handleZoomPreset = (presetId: (typeof ZOOM_PRESETS)[number]['id']) => {
+    if (presetId === 'fit') {
+      applyFit();
+      return;
+    }
+    const numeric = parseFloat(presetId);
+    setZoom(numeric);
+    setIsFitMode(false);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const handleStepZoom = (direction: 'in' | 'out') => {
+    const next = Math.max(0.1, Math.min(8, direction === 'in' ? zoom * 1.25 : zoom / 1.25));
+    setZoom(next);
+    setIsFitMode(false);
+  };
+
+  const handleDropOnStage = (e: React.DragEvent) => {
+    e.preventDefault();
+    setStageDragOver(false);
+    if (isRunning) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file) onDropFile(file);
+  };
+
+  const zoomPercentLabel = `${Math.round(zoom * 100)}%`;
+
+  // Keep outputVersion referenced cleanly to ensure React tracks live canvas paints
+  void outputVersion;
+
+  return (
+    <main className="flex-1 min-w-0 h-full flex flex-col bg-[#0d0d0f]">
+      {/* Persistent hidden image picker used by empty state & top toolbar Change Image */}
+      <input
+        ref={stageFileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onDropFile(file);
+          e.target.value = '';
+        }}
+      />
+
+      {/* Top Inspection Toolbar */}
+      <header className="h-[48px] px-4 bg-[#16161a] border-b border-[#26262c] flex items-center justify-between gap-4 shrink-0 overflow-x-auto">
+        {/* Left Controls: Comparator View, Source Resolution & Change/Clear Image */}
+        <div className="flex items-center gap-3 shrink-0">
+          {showComparator ? (
+            <>
+              <div className="flex items-center gap-0.5 p-0.5 bg-[#101014] border border-[#26262c] rounded-[4px]">
+                {(['split', 'after', 'before'] as ViewMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setViewMode(mode)}
+                    className={`px-2.5 py-1 text-[11px] font-medium capitalize rounded-[3px] transition-colors whitespace-nowrap ${
+                      viewMode === mode
+                        ? 'bg-[#26262c] text-[#f4f4f6]'
+                        : 'text-[#8e8e98] hover:text-[#e4e4ea]'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
+              <div className="h-4 w-px bg-[#26262c]" aria-hidden="true" />
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-[#8e8e98] whitespace-nowrap">Before:</span>
+                <div className="flex items-center gap-0.5 p-0.5 bg-[#101014] border border-[#26262c] rounded-[4px]">
+                  <button
+                    type="button"
+                    onClick={() => setBeforeScaleMode('bicubic')}
+                    className={`px-2 py-1 text-[11px] font-medium rounded-[3px] transition-colors whitespace-nowrap ${
+                      beforeScaleMode === 'bicubic'
+                        ? 'bg-[#26262c] text-[#f4f4f6]'
+                        : 'text-[#8e8e98] hover:text-[#e4e4ea]'
+                    }`}
+                  >
+                    Bicubic
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBeforeScaleMode('nearest')}
+                    className={`px-2 py-1 text-[11px] font-medium rounded-[3px] transition-colors whitespace-nowrap ${
+                      beforeScaleMode === 'nearest'
+                        ? 'bg-[#26262c] text-[#f4f4f6]'
+                        : 'text-[#8e8e98] hover:text-[#e4e4ea]'
+                    }`}
+                  >
+                    Nearest
+                  </button>
+                </div>
+              </div>
+
+              {cropMode && !isRunning && (
+                <>
+                  <div className="h-4 w-px bg-[#26262c]" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => onSetEditingCrop(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#8cc71a] bg-[#8cc71a]/10 border border-[#8cc71a]/30 rounded-[4px] hover:bg-[#8cc71a]/15 transition-colors whitespace-nowrap"
+                  >
+                    <Crop className="w-3 h-3" />
+                    Adjust Crop
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <div className="flex items-center gap-2 text-[12px] text-[#8e8e98]">
+              {sourceImage ? (
+                cropMode ? (
+                  <>
+                    <Crop className="w-3.5 h-3.5 text-[#8cc71a]" />
+                    <span className="text-[#f4f4f6] font-medium whitespace-nowrap">
+                      Drag reticle to position test crop
+                    </span>
+                    {hasOutput && (
+                      <button
+                        type="button"
+                        onClick={() => onSetEditingCrop(false)}
+                        className="ml-1 px-2.5 py-1 text-[11px] font-medium text-[#f4f4f6] bg-[#26262c] rounded-[3px] hover:bg-[#32323c] whitespace-nowrap"
+                      >
+                        Return to Output
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <span
+                    className="text-[12px] font-medium text-[#e4e4ea] max-w-[160px] truncate"
+                    title={sourceImage.name}
+                  >
+                    {sourceImage.name}
+                  </span>
+                )
+              ) : (
+                <span className="whitespace-nowrap">
+                  {isLoadingImage ? 'Decoding image...' : 'Viewport idle'}
+                </span>
+              )}
+            </div>
+          )}
+
+          {sourceImage && (
+            <>
+              <div className="h-4 w-px bg-[#26262c]" aria-hidden="true" />
+
+              <span className="text-[11px] font-mono tabular-nums text-[#8e8e98] whitespace-nowrap">
+                {sourceImage.width} × {sourceImage.height} →{' '}
+                <span className="text-[#8cc71a]">
+                  {sourceImage.width * SCALE_FACTOR} × {sourceImage.height * SCALE_FACTOR}
+                </span>
+              </span>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={isRunning || isLoadingImage}
+                  onClick={() => stageFileInputRef.current?.click()}
+                  className="h-7 px-2.5 rounded-[4px] bg-[#1f1f26] border border-[#32323a] hover:border-[#8cc71a] text-[#e4e4e7] text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+                >
+                  <Upload className="w-3 h-3 shrink-0" />
+                  Change Image
+                </button>
+                <button
+                  type="button"
+                  disabled={isRunning || isLoadingImage}
+                  onClick={onClearImage}
+                  aria-label="Clear loaded image"
+                  className="h-7 px-2 rounded-[4px] border border-[#26262c] bg-[#101014] hover:border-[#e5484d]/50 text-[#8e8e98] hover:text-[#ff8a8e] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e5484d]"
+                >
+                  <X className="w-3 h-3 shrink-0" />
+                  Clear
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Right Controls: Tile Grid & Zoom Presets */}
+        <div className="flex items-center gap-2 shrink-0">
+          {showComparator && tiles.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowTileGrid((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-[4px] border transition-colors whitespace-nowrap ${
+                showTileGrid
+                  ? 'bg-[#26262c] text-[#f4f4f6] border-[#383844]'
+                  : 'bg-transparent text-[#8e8e98] border-[#26262c] hover:text-[#e4e4ea]'
+              }`}
+              title="Toggle live tile grid overlay"
+            >
+              <Grid className="w-3 h-3" />
+              Tiles
+            </button>
+          )}
+
+          <div className="flex items-center gap-0.5 p-0.5 bg-[#101014] border border-[#26262c] rounded-[4px]">
+            {ZOOM_PRESETS.map((preset) => {
+              const active =
+                preset.id === 'fit'
+                  ? isFitMode
+                  : !isFitMode && Math.abs(zoom - parseFloat(preset.id)) < 0.02;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={!sourceImage}
+                  onClick={() => handleZoomPreset(preset.id)}
+                  className={`px-2 py-1 text-[11px] font-mono tabular-nums rounded-[3px] transition-colors whitespace-nowrap disabled:opacity-35 ${
+                    active
+                      ? 'bg-[#26262c] text-[#f4f4f6]'
+                      : 'text-[#8e8e98] hover:text-[#e4e4ea]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={!sourceImage}
+              onClick={() => handleStepZoom('out')}
+              aria-label="Zoom out"
+              className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center disabled:opacity-35"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="w-[46px] text-center text-[11px] font-mono tabular-nums text-[#d4d4dc]">
+              {sourceImage ? zoomPercentLabel : '—'}
+            </span>
+            <button
+              type="button"
+              disabled={!sourceImage}
+              onClick={() => handleStepZoom('in')}
+              aria-label="Zoom in"
+              className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center disabled:opacity-35"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Interactive Canvas Stage */}
+      <div
+        ref={containerRef}
+        onWheel={handleWheel}
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isRunning) setStageDragOver(true);
+        }}
+        onDragLeave={() => setStageDragOver(false)}
+        onDrop={handleDropOnStage}
+        className={`flex-1 relative overflow-hidden studio-stage-bg select-none ${
+          sourceImage
+            ? isDraggingStage
+              ? 'cursor-grabbing'
+              : 'cursor-grab'
+            : 'cursor-default'
+        }`}
+      >
+        {/* Drag-over veil */}
+        {stageDragOver && (
+          <div className="absolute inset-4 z-40 rounded-[6px] border-2 border-dashed border-[#8cc71a] bg-[#0d0d0f]/80 flex items-center justify-center pointer-events-none">
+            <p className="text-[14px] font-medium text-[#8cc71a]">
+              Drop source image to load
+            </p>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!sourceImage ? (
+          <div className="w-full h-full flex items-center justify-center p-8">
+            <div className="max-w-lg w-full bg-[#16161a] border border-[#26262c] rounded-[6px] p-6 space-y-5">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-[#8cc71a]">
+                  <Maximize2 className="w-4 h-4" />
+                  <span className="text-[12px] font-mono">4× Super-Resolution Stage</span>
+                </div>
+                <h1 className="text-[20px] font-semibold text-[#f4f4f6] tracking-tight">
+                  Load an image to inspect &amp; upscale
+                </h1>
+                <p className="text-[13px] text-[#8e8e98] leading-relaxed">
+                  Drop any PNG, JPEG, or WebP file directly onto the stage—or pick one of the
+                  high-detail studio samples below.{' '}
+                  {!hasModel &&
+                    'The 4× upscaling model downloads and caches automatically in the left sidebar.'}
+                </p>
+              </div>
+
+              {/* Clickable Dropzone & Explicit Upload Button */}
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Upload image from PC"
+                onClick={() => stageFileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    stageFileInputRef.current?.click();
+                  }
+                }}
+                className={`rounded-[5px] border border-dashed bg-[#131317] px-4 py-4 flex items-center justify-between gap-4 cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a] ${
+                  stageDragOver
+                    ? 'border-[rgba(140,199,26,0.65)] bg-[linear-gradient(135deg,rgba(140,199,26,0.08)_0%,rgba(140,199,26,0.08)_100%)] shadow-[0_0_24px_rgba(140,199,26,0.08)]'
+                    : 'border-[rgba(140,199,26,0.28)] bg-[linear-gradient(135deg,rgba(140,199,26,0.04)_0%,rgba(140,199,26,0.04)_100%)] hover:border-[rgba(140,199,26,0.65)] hover:bg-[linear-gradient(135deg,rgba(140,199,26,0.08)_0%,rgba(140,199,26,0.08)_100%)] hover:shadow-[0_0_24px_rgba(140,199,26,0.08)]'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-[4px] bg-[rgba(140,199,26,0.08)] border border-[rgba(140,199,26,0.22)] flex items-center justify-center shrink-0">
+                    <ImageIcon className="w-4 h-4 text-[#8cc71a]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-medium text-[#f4f4f6] truncate">
+                      Drag &amp; drop PNG, JPG, or WebP
+                    </p>
+                    <p className="text-[11px] text-[#8e8e98] truncate">
+                      Or select an image directly from your computer
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    stageFileInputRef.current?.click();
+                  }}
+                  className="h-8 px-3 rounded-[4px] bg-[rgba(140,199,26,0.10)] border border-[rgba(140,199,26,0.35)] hover:border-[#8cc71a] hover:bg-[rgba(140,199,26,0.18)] text-[#ffffff] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+                >
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
+                  Upload
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                {BUILTIN_SAMPLES.map((sample) => (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    onClick={() => onSelectSample(sample.id)}
+                    className="group text-left rounded-[4px] border border-[#26262c] bg-[#121216] hover:border-[#8cc71a]/70 overflow-hidden transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+                  >
+                    <div className="aspect-[4/3] w-full bg-[#0d0d0f] overflow-hidden">
+                      <img
+                        src={sample.url}
+                        alt={sample.label}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      />
+                    </div>
+                    <div className="p-2 space-y-0.5">
+                      <p className="text-[12px] font-medium text-[#f4f4f6] truncate">
+                        {sample.label}
+                      </p>
+                      <p className="text-[10px] font-mono text-[#8e8e98] truncate">
+                        {sample.targetWidth} × {sample.targetHeight}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between pt-1 border-t border-[#26262c] text-[11px] text-[#8e8e98]">
+                <span className="inline-flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  Zero uploads · Runs 100% locally in WebGPU
+                </span>
+                <span className="font-mono">NCHW · Opset 17</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Zoom & Pan Transform Layer */
+          <div className="w-full h-full flex items-center justify-center">
+            <div
+              ref={stageFrameRef}
+              style={{
+                width: `${stageW}px`,
+                height: `${stageH}px`,
+                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+                transformOrigin: 'center center',
+              }}
+              className="relative shrink-0 shadow-[0_0_0_1px_#26262c] bg-[#0d0d0f]"
+            >
+              {/* Layer 1: Before / Source Canvas */}
+              <canvas
+                ref={beforeCanvasRef}
+                style={{
+                  imageRendering:
+                    showComparator && beforeScaleMode === 'nearest' ? 'pixelated' : 'auto',
+                }}
+                className={`absolute inset-0 w-full h-full block ${
+                  showComparator && viewMode === 'after' ? 'opacity-0' : 'opacity-100'
+                }`}
+              />
+
+              {/* Layer 2: After 4x Output Canvas (mounted persistently so inference writes directly to it) */}
+              <canvas
+                ref={outputCanvasRef}
+                style={{
+                  clipPath:
+                    showComparator && viewMode === 'split'
+                      ? `inset(0 0 0 ${splitPercent}%)`
+                      : undefined,
+                  imageRendering: zoom >= 2 ? 'pixelated' : 'auto',
+                }}
+                className={`absolute inset-0 w-full h-full block ${
+                  !showComparator || viewMode === 'before'
+                    ? 'opacity-0 pointer-events-none'
+                    : 'opacity-100'
+                }`}
+              />
+
+              {/* Layer 3: Live Tile Progress Overlay */}
+              {showComparator && showTileGrid && tiles.length > 0 && viewMode !== 'before' && (
+                <svg
+                  viewBox={`0 0 ${stageW} ${stageH}`}
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                >
+                  {tiles.map((tile) => {
+                    const x = tile.coreX * SCALE_FACTOR;
+                    const y = tile.coreY * SCALE_FACTOR;
+                    const w = tile.coreW * SCALE_FACTOR;
+                    const h = tile.coreH * SCALE_FACTOR;
+
+                    if (tile.status === 'active') {
+                      return (
+                        <g key={tile.index}>
+                          <rect
+                            x={x}
+                            y={y}
+                            width={w}
+                            height={h}
+                            fill="rgba(140, 199, 26, 0.14)"
+                            stroke="#8cc71a"
+                            strokeWidth={Math.max(2, 2 / zoom)}
+                          />
+                        </g>
+                      );
+                    }
+
+                    if (tile.status === 'pending') {
+                      return (
+                        <rect
+                          key={tile.index}
+                          x={x}
+                          y={y}
+                          width={w}
+                          height={h}
+                          fill="rgba(13, 13, 15, 0.35)"
+                          stroke="rgba(255, 255, 255, 0.2)"
+                          strokeWidth={Math.max(1, 1 / zoom)}
+                          strokeDasharray={`${Math.max(6, 6 / zoom)} ${Math.max(4, 4 / zoom)}`}
+                        />
+                      );
+                    }
+
+                    return (
+                      <rect
+                        key={tile.index}
+                        x={x}
+                        y={y}
+                        width={w}
+                        height={h}
+                        fill="none"
+                        stroke="rgba(140, 199, 26, 0.28)"
+                        strokeWidth={Math.max(1, 1 / zoom)}
+                      />
+                    );
+                  })}
+                </svg>
+              )}
+
+              {/* Layer 4: Draggable Quick-Test Crop Reticle (Source / Crop-Editor Mode) */}
+              {!showComparator && cropMode && cropRegion && (
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                  <div
+                    role="slider"
+                    aria-label="Draggable Quick-Test Crop region"
+                    aria-valuetext={`${cropRegion.width} by ${cropRegion.height} at x ${cropRegion.x}, y ${cropRegion.y}`}
+                    onPointerDown={handleCropPointerDown}
+                    style={{
+                      left: `${cropRegion.x}px`,
+                      top: `${cropRegion.y}px`,
+                      width: `${cropRegion.width}px`,
+                      height: `${cropRegion.height}px`,
+                      boxShadow: '0 0 0 9999px rgba(13, 13, 15, 0.62)',
+                      borderWidth: `${Math.max(1.5, 1.5 / zoom)}px`,
+                    }}
+                    className="absolute border-[#8cc71a] cursor-move pointer-events-auto"
+                  >
+                    {/* Center crosshair */}
+                    <div
+                      style={{ transform: `scale(${1 / zoom})` }}
+                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none"
+                    >
+                      <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[#8cc71a]/75 -translate-x-1/2" />
+                      <div className="absolute top-1/2 left-0 right-0 h-px bg-[#8cc71a]/75 -translate-y-1/2" />
+                    </div>
+
+                    {/* Floating coordinate label (counter-scaled to remain crisp) */}
+                    <div
+                      style={{
+                        transform: `scale(${1 / zoom})`,
+                        transformOrigin: 'top left',
+                      }}
+                      className="absolute -top-6 left-0 px-1.5 py-0.5 rounded-[2px] bg-[#8cc71a] text-[#0d0d0f] font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap pointer-events-none"
+                    >
+                      {cropRegion.width}×{cropRegion.height} @ ({cropRegion.x}, {cropRegion.y})
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Layer 5: Split-Screen Vertical Divider */}
+              {showComparator && viewMode === 'split' && (
+                <div
+                  onPointerDown={handleSplitPointerDown}
+                  style={{ left: `${splitPercent}%` }}
+                  className="absolute top-0 bottom-0 -translate-x-1/2 w-6 cursor-ew-resize z-20 flex items-center justify-center"
+                >
+                  {/* Crisp 1px vertical hairline (counter-scaled width for hairline sharpness) */}
+                  <div
+                    style={{ width: `${Math.max(1.5, 1.5 / zoom)}px` }}
+                    className="h-full bg-[#8cc71a] shadow-[0_0_8px_rgba(0,0,0,0.85)]"
+                  />
+                  {/* Tactile grip handle counter-scaled to stay constant UI size */}
+                  <div
+                    style={{ transform: `scale(${1 / zoom})` }}
+                    className="absolute w-7 h-9 rounded-[4px] bg-[#16161a] border border-[#8cc71a] text-[#8cc71a] shadow-lg flex items-center justify-center"
+                  >
+                    <ChevronsLeftRight className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Prominent Floating Upscaling Progress HUD (Top-Center) */}
+        {isRunning && (
+          <div
+            role="status"
+            aria-live="polite"
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-30 w-[min(460px,calc(100%-32px))] bg-[#16161a]/95 backdrop-blur-md border border-[#35353f] rounded-[6px] shadow-[0_14px_36px_rgba(0,0,0,0.7)] px-4 py-3 space-y-2.5"
+          >
+            {(() => {
+              const hudPct =
+                telemetry.totalTiles > 0
+                  ? Math.min(100, Math.round((telemetry.completedTiles / telemetry.totalTiles) * 100))
+                  : 0;
+              const barScale = hudPct > 0 ? hudPct / 100 : 0.025;
+              const primaryLabel =
+                telemetry.completedTiles === 0
+                  ? statusText ?? `Preparing tile 1 / ${telemetry.totalTiles || 1} (0%)...`
+                  : `Tile ${telemetry.completedTiles} / ${telemetry.totalTiles}`;
+
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-[24px] leading-none font-mono font-bold tabular-nums text-[#8cc71a] shrink-0">
+                        {hudPct}%
+                      </span>
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-[12px] font-mono font-medium text-[#f4f4f6] tabular-nums truncate">
+                          {primaryLabel}
+                        </p>
+                        <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#8e8e98] whitespace-nowrap">
+                          <span>Elapsed {formatHudSeconds(telemetry.elapsedMs)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            ETA{' '}
+                            {telemetry.completedTiles > 0
+                              ? formatHudSeconds(telemetry.etaMs)
+                              : 'Estimating...'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onCancelUpscale}
+                      className="h-8 px-3 rounded-[4px] bg-[#e5484d]/15 hover:bg-[#e5484d]/25 border border-[#e5484d]/50 text-[#ff8a8e] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e5484d]"
+                    >
+                      <Square className="w-3 h-3 fill-current shrink-0" />
+                      Cancel
+                    </button>
+                  </div>
+
+                  <div className="w-full h-1.5 bg-[#26262c] rounded-[2px] overflow-hidden">
+                    <div
+                      className="h-full bg-[#8cc71a] transition-transform duration-200 origin-left"
+                      style={{
+                        width: '100%',
+                        transform: `scaleX(${barScale})`,
+                      }}
+                    />
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* Quiet Floating Split Corner Labels (Viewport-anchored, never scaled) */}
+        {sourceImage && showComparator && (
+          <>
+            {viewMode !== 'after' && (
+              <div className="absolute top-3 left-3 z-10 px-2 py-1 rounded-[3px] bg-[#0d0d0f]/80 border border-[#26262c] text-[11px] font-mono text-[#d4d4dc] pointer-events-none">
+                Before · {beforeScaleMode === 'bicubic' ? 'Bicubic' : 'Nearest'}
+              </div>
+            )}
+            {viewMode !== 'before' && (
+              <div className="absolute top-3 right-3 z-10 px-2 py-1 rounded-[3px] bg-[#0d0d0f]/80 border border-[#8cc71a]/40 text-[11px] font-mono text-[#8cc71a] pointer-events-none">
+                After · 4× Nomos2
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Studio Attribution Footer */}
+      <footer className="h-[28px] px-4 bg-[#16161a] border-t border-[#26262c] flex items-center justify-between gap-4 text-[9.5px] text-[#8e8e98] shrink-0">
+        <span className="truncate">
+          Model: 4xNomos2_hq_atd by helaman (CC-BY-4.0) · 100% local in-browser processing
+        </span>
+        {sourceImage && (
+          <span className="font-mono tabular-nums text-[#8e8e98] whitespace-nowrap shrink-0">
+            {showComparator && outputRegion
+              ? `Output ${outputRegion.width * SCALE_FACTOR} × ${outputRegion.height * SCALE_FACTOR} px`
+              : `Source ${sourceImage.width} × ${sourceImage.height} px`}
+          </span>
+        )}
+      </footer>
+    </main>
+  );
+};
