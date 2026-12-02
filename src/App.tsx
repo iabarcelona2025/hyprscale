@@ -998,6 +998,15 @@ export default function App() {
     if (controller.signal.aborted) {
       stopElapsedTimer();
       setStatusText(null);
+      setTelemetry((prev) => ({
+        ...prev,
+        completedTiles: 0,
+        progressPct: 0,
+        tileProgressPct: 0,
+        elapsedMs: 0,
+        avgMsPerTile: 0,
+        etaMs: 0,
+      }));
       setPhase('cancelled');
       abortControllerRef.current = null;
       return;
@@ -1135,17 +1144,25 @@ export default function App() {
       stopIntraTileTimer();
       stopElapsedTimer();
       setStatusText(null);
-      setTelemetry((prev) => ({
-        ...prev,
-        progressPct: result.cancelled
-          ? result.totalTiles > 0
-            ? Math.min(100, Math.round((result.completedTiles / result.totalTiles) * 100))
-            : 0
-          : 100,
-        tileProgressPct: result.cancelled ? 0 : 100,
-        elapsedMs: performance.now() - runStartMs,
-        etaMs: 0,
-      }));
+      setTelemetry((prev) =>
+        result.cancelled
+          ? {
+              ...prev,
+              completedTiles: 0,
+              progressPct: 0,
+              tileProgressPct: 0,
+              elapsedMs: 0,
+              avgMsPerTile: 0,
+              etaMs: 0,
+            }
+          : {
+              ...prev,
+              progressPct: 100,
+              tileProgressPct: 100,
+              elapsedMs: performance.now() - runStartMs,
+              etaMs: 0,
+            }
+      );
       if (!result.cancelled) {
         pushUndoSnapshot(preUpscaleSnapshot);
       }

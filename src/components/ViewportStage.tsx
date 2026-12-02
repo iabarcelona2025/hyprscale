@@ -198,7 +198,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   const stageFrameRef = useRef<HTMLDivElement>(null);
 
   const isRunning = phase === 'running';
-  const isMobileRenderLocked = isMobile && isRunning;
+  const isRenderLocked = isRunning;
   const isResultReady = Boolean(!isRunning && phase === 'completed' && hasOutput && outputRegion);
   const showOutputStage = Boolean((isRunning || isResultReady) && outputRegion && !editingCrop);
   const canCompare = Boolean(isResultReady && !editingCrop);
@@ -240,9 +240,9 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     }
   }, [stageW, stageH, sourceImage?.id, showOutputStage, applyFit]);
 
-  // Mobile (< 768px) only: snap & hold centered fit while upscaling is active and cancel in-flight touches
+  // Desktop & Mobile: snap & hold centered fit while upscaling is active and cancel in-flight drags/touches
   useEffect(() => {
-    if (!isMobileRenderLocked) return;
+    if (!isRenderLocked) return;
     dragStateRef.current.type = null;
     activeTouchPointersRef.current.clear();
     pinchStateRef.current = null;
@@ -251,7 +251,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     if (stageW > 0 && stageH > 0) {
       applyFit();
     }
-  }, [isMobileRenderLocked, stageW, stageH, applyFit]);
+  }, [isRenderLocked, stageW, stageH, applyFit]);
 
   // Also reset pan/zoom to fit whenever Quick-Test Crop is turned off
   const prevCropModeRef = useRef<boolean>(cropMode);
@@ -262,16 +262,16 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     prevCropModeRef.current = cropMode;
   }, [cropMode, stageW, stageH, applyFit]);
 
-  // Refit on container or window resize when in Fit mode (or while locked during mobile rendering)
+  // Refit on container or window resize when in Fit mode (or while locked during active rendering)
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const handleResize = () => {
       if (stageW <= 0 || stageH <= 0) return;
-      if (isFitMode || isMobileRenderLocked) {
+      if (isFitMode || isRenderLocked) {
         setZoom(computeFitZoom(stageW, stageH));
-        if (isMobile) {
+        if (isMobile || isRenderLocked) {
           setPan({ x: 0, y: 0 });
         }
       }
@@ -292,7 +292,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
       window.removeEventListener('resize', handleResize);
       observer.disconnect();
     };
-  }, [isFitMode, isMobile, isMobileRenderLocked, stageW, stageH, computeFitZoom]);
+  }, [isFitMode, isMobile, isRenderLocked, stageW, stageH, computeFitZoom]);
 
   // Render the Before canvas cleanly (full source in source mode, or exact cropped region in comparator mode)
   useEffect(() => {
@@ -337,7 +337,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     if (!sourceImage) return;
     e.preventDefault();
-    if (isMobileRenderLocked) return;
+    if (isRenderLocked) return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -359,7 +359,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
   // Pointer handlers for Pan / Pinch-Zoom (Mobile) / Split Divider / Crop Box
   const handleStagePointerDown = (e: React.PointerEvent) => {
-    if (!sourceImage || isMobileRenderLocked || (e.pointerType === 'mouse' && e.button !== 0)) {
+    if (!sourceImage || isRenderLocked || (e.pointerType === 'mouse' && e.button !== 0)) {
       return;
     }
 
@@ -410,7 +410,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
   const handleSplitPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
-    if (!canCompare || isMobileRenderLocked || (e.pointerType === 'mouse' && e.button !== 0)) {
+    if (!canCompare || isRenderLocked || (e.pointerType === 'mouse' && e.button !== 0)) {
       return;
     }
     dragStateRef.current = {
@@ -443,7 +443,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (isMobileRenderLocked) return;
+    if (isRenderLocked) return;
 
     if (isMobile && e.pointerType === 'touch' && activeTouchPointersRef.current.has(e.pointerId)) {
       activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -516,7 +516,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   };
 
   const handleZoomPreset = (presetId: (typeof ZOOM_PRESETS)[number]['id']) => {
-    if (isMobileRenderLocked) return;
+    if (isRenderLocked) return;
     if (presetId === 'fit') {
       applyFit();
       return;
@@ -528,7 +528,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   };
 
   const handleStepZoom = (direction: 'in' | 'out') => {
-    if (isMobileRenderLocked) return;
+    if (isRenderLocked) return;
     const next = Math.max(0.1, Math.min(8, direction === 'in' ? zoom * 1.25 : zoom / 1.25));
     setZoom(next);
     setIsFitMode(false);
@@ -761,7 +761,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 <button
                   key={preset.id}
                   type="button"
-                  disabled={!sourceImage}
+                  disabled={!sourceImage || isRenderLocked}
                   onClick={() => handleZoomPreset(preset.id)}
                   aria-label={isFitPreset ? 'Fit to screen' : `Zoom ${preset.label}`}
                   title={isFitPreset ? 'Fit to screen' : `Zoom ${preset.label}`}
@@ -780,7 +780,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              disabled={!sourceImage}
+              disabled={!sourceImage || isRenderLocked}
               onClick={() => handleStepZoom('out')}
               aria-label="Zoom out"
               className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center disabled:opacity-35"
@@ -792,7 +792,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
             </span>
             <button
               type="button"
-              disabled={!sourceImage}
+              disabled={!sourceImage || isRenderLocked}
               onClick={() => handleStepZoom('in')}
               aria-label="Zoom in"
               className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center disabled:opacity-35"
@@ -875,7 +875,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onDoubleClick={(e) => {
-          if (isMobileRenderLocked) {
+          if (isRenderLocked) {
             e.preventDefault();
             e.stopPropagation();
           }
@@ -888,7 +888,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         onDrop={handleDropOnStage}
         className={`flex-1 min-h-0 relative overflow-hidden studio-stage-bg select-none ${
           sourceImage
-            ? isMobileRenderLocked
+            ? isRenderLocked
               ? 'cursor-default touch-none'
               : isDraggingStage
                 ? 'cursor-grabbing touch-none'
