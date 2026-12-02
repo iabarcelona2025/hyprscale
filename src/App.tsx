@@ -194,6 +194,7 @@ export default function App() {
   );
   const [overlap, setOverlap] = useState<TileOverlap>(16);
   const [phase, setPhase] = useState<InferencePhase>('idle');
+  const [isCancelling, setIsCancelling] = useState(false);
   const [tiles, setTiles] = useState<TileRect[]>([]);
   const [telemetry, setTelemetry] = useState<InferenceTelemetry>(EMPTY_TELEMETRY);
   const [statusText, setStatusText] = useState<string | null>(null);
@@ -1163,9 +1164,16 @@ export default function App() {
   }, [sourceImage, cropMode, cropRegion, tileSize, overlap, stopElapsedTimer, stopIntraTileTimer, captureSnapshot, pushUndoSnapshot]);
 
   const handleCancelUpscale = useCallback(() => {
+    setIsCancelling(true);
     stopIntraTileTimer();
     abortControllerRef.current?.abort();
   }, [stopIntraTileTimer]);
+
+  useEffect(() => {
+    if (phase !== 'running') {
+      setIsCancelling(false);
+    }
+  }, [phase]);
 
   const handleQuickRecoverTile128 = useCallback(() => {
     setTileSize(128);
@@ -1468,11 +1476,23 @@ export default function App() {
               <button
                 type="button"
                 data-tour="upscale-action"
+                disabled={isCancelling}
                 onClick={handleCancelUpscale}
-                className="flex-1 h-11 px-4 rounded-[4px] bg-[#e5484d]/15 active:bg-[#e5484d]/25 border border-[#e5484d]/50 text-[#ff8a8e] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                className={`flex-1 h-11 px-4 rounded-[4px] bg-[#e5484d]/15 border border-[#e5484d]/50 text-[#ff8a8e] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                  isCancelling ? 'opacity-70 cursor-wait' : 'active:bg-[#e5484d]/25'
+                }`}
               >
-                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                <span>Cancel</span>
+                {isCancelling ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>Cancelling...</span>
+                  </>
+                ) : (
+                  <>
+                    <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                    <span>Cancel</span>
+                  </>
+                )}
               </button>
             )}
 
@@ -1580,6 +1600,7 @@ export default function App() {
         hasOutput={hasOutput}
         onStartUpscale={handleStartUpscale}
         onCancelUpscale={handleCancelUpscale}
+        isCancelling={isCancelling}
         onDismissError={() => setEngineError(null)}
         onQuickRecoverTile128={handleQuickRecoverTile128}
         exportFormat={exportFormat}

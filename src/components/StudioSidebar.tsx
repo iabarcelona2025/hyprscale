@@ -9,6 +9,7 @@ import {
   Download,
   HardDrive,
   Layers,
+  Loader2,
   Play,
   RotateCcw,
   Square,
@@ -74,6 +75,7 @@ interface StudioSidebarProps {
   hasOutput: boolean;
   onStartUpscale: () => void;
   onCancelUpscale: () => void;
+  isCancelling: boolean;
   onDismissError: () => void;
   onQuickRecoverTile128: () => void;
 
@@ -124,6 +126,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   hasOutput,
   onStartUpscale,
   onCancelUpscale,
+  isCancelling,
   onDismissError,
   onQuickRecoverTile128,
   exportFormat,
@@ -563,11 +566,23 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             ) : (
               <button
                 type="button"
+                disabled={isCancelling}
                 onClick={onCancelUpscale}
-                className="flex-1 h-10 px-4 rounded-[4px] bg-[#e5484d]/15 hover:bg-[#e5484d]/25 border border-[#e5484d]/50 text-[#ff8a8e] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5484d]"
+                className={`flex-1 h-10 px-4 rounded-[4px] bg-[#e5484d]/15 border border-[#e5484d]/50 text-[#ff8a8e] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5484d] ${
+                  isCancelling ? 'opacity-70 cursor-wait' : 'hover:bg-[#e5484d]/25'
+                }`}
               >
-                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                Cancel Upscale
+                {isCancelling ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>Cancelling...</span>
+                  </>
+                ) : (
+                  <>
+                    <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                    <span>Cancel Upscale</span>
+                  </>
+                )}
               </button>
             )}
           </div>
