@@ -687,7 +687,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
               />
             </div>
           ) : (
-            <p className="text-[11px] text-[#8e8e98]">Lossless 24-bit RGB PNG encoding.</p>
+            <p className="text-[11px] text-[#8e8e98]">Lossless 8-bit PNG encoding.</p>
           )}
 
           <button
