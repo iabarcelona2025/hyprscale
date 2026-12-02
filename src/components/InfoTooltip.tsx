@@ -12,14 +12,18 @@ interface HoverTooltipProps {
   content: string;
   children: React.ReactNode;
   wrapperClassName?: string;
+  toggleOnClick?: boolean;
 }
 
 export const HoverTooltip: React.FC<HoverTooltipProps> = ({
   content,
   children,
   wrapperClassName = 'inline-flex',
+  toggleOnClick = false,
 }) => {
   const triggerRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const lastTouchTimeRef = useRef<number>(0);
   const tooltipId = useId();
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -56,6 +60,14 @@ export const HoverTooltip: React.FC<HoverTooltipProps> = ({
     setOpen(false);
   }, []);
 
+  const handleToggle = useCallback(() => {
+    if (open) {
+      handleClose();
+    } else {
+      handleOpen();
+    }
+  }, [open, handleClose, handleOpen]);
+
   useEffect(() => {
     if (!open) return;
     const raf = requestAnimationFrame(() => setVisible(true));
@@ -63,26 +75,71 @@ export const HoverTooltip: React.FC<HoverTooltipProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
     };
+    const handlePointerDownOutside = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (triggerRef.current?.contains(target)) return;
+      if (tooltipRef.current?.contains(target)) return;
+      handleClose();
+    };
+
     window.addEventListener('scroll', handleScrollOrResize, true);
     window.addEventListener('resize', handleScrollOrResize);
     window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDownOutside, true);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', handleScrollOrResize, true);
       window.removeEventListener('resize', handleScrollOrResize);
       window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDownOutside, true);
     };
   }, [open, updatePosition, handleClose]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      lastTouchTimeRef.current = Date.now();
+    }
+  };
+
+  const handleMouseEnter = () => {
+    // Ignore synthetic mouseenter fired immediately after a touch tap
+    if (Date.now() - lastTouchTimeRef.current < 500) return;
+    handleOpen();
+  };
+
+  const handleMouseLeave = () => {
+    if (Date.now() - lastTouchTimeRef.current < 500) return;
+    handleClose();
+  };
+
+  const handleFocus = () => {
+    if (Date.now() - lastTouchTimeRef.current < 500) return;
+    handleOpen();
+  };
+
+  const handleBlur = () => {
+    if (Date.now() - lastTouchTimeRef.current < 500) return;
+    handleClose();
+  };
+
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!toggleOnClick) return;
+    e.stopPropagation();
+    handleToggle();
+  };
 
   return (
     <>
       <div
         ref={triggerRef}
         aria-describedby={open ? tooltipId : undefined}
-        onMouseEnter={handleOpen}
-        onMouseLeave={handleClose}
-        onFocus={handleOpen}
-        onBlur={handleClose}
+        onPointerDown={handlePointerDown}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onClick={handleClick}
         className={wrapperClassName}
       >
         {children}
@@ -93,6 +150,7 @@ export const HoverTooltip: React.FC<HoverTooltipProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            ref={tooltipRef}
             id={tooltipId}
             role="tooltip"
             style={{
@@ -127,7 +185,7 @@ interface InfoTooltipProps {
 
 export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, content }) => {
   return (
-    <HoverTooltip content={content}>
+    <HoverTooltip content={content} toggleOnClick>
       <button
         type="button"
         aria-label={`Info about ${label}`}

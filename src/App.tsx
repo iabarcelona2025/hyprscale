@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as ort from 'onnxruntime-web/webgpu';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Download,
+  Play,
+  SlidersHorizontal,
+  Square,
+} from 'lucide-react';
 import { StudioSidebar } from './components/StudioSidebar';
 import { ViewportStage } from './components/ViewportStage';
+import { MobileBottomSheet, type MobileSheetSection } from './components/MobileBottomSheet';
+import { isInitialMobileViewport, useIsMobile } from './hooks/useIsMobile';
 import {
   clearModelCache,
   getCachePreference,
@@ -98,8 +108,15 @@ export default function App() {
   const [cropRegion, setCropRegion] = useState<CropRegion | null>(null);
   const [editingCrop, setEditingCrop] = useState(false);
 
-  // Inference settings & run state
-  const [tileSize, setTileSize] = useState<TileSize>(192);
+  // Responsive mobile layout state (< 768px)
+  const isMobile = useIsMobile();
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [mobileSheetSection, setMobileSheetSection] = useState<MobileSheetSection>('top');
+
+  // Inference settings & run state (default 128 px on mobile to prevent GPU/RAM OOM)
+  const [tileSize, setTileSize] = useState<TileSize>(() =>
+    isInitialMobileViewport() ? 128 : 192
+  );
   const [overlap, setOverlap] = useState<TileOverlap>(16);
   const [phase, setPhase] = useState<InferencePhase>('idle');
   const [tiles, setTiles] = useState<TileRect[]>([]);
@@ -289,7 +306,7 @@ export default function App() {
       }
 
       setWebGpuNotice(null);
-      setTileSize(192);
+      setTileSize(isInitialMobileViewport() ? 128 : 192);
       await loadModelCacheFirst();
     };
 
@@ -683,6 +700,237 @@ export default function App() {
       exportFormat === 'png' ? undefined : exportQuality
     );
   }, [sourceImage, hasOutput, exportFormat, exportQuality, outputRegion]);
+
+  const isRunning = phase === 'running';
+  const isDownloading = downloadState.active;
+  const canStartUpscale = Boolean(
+    webGpuSupported !== false &&
+      modelMeta &&
+      isSessionReady &&
+      sourceImage &&
+      !isModelLoading &&
+      !isDownloading &&
+      !isRunning
+  );
+
+  const openMobileSheet = useCallback((section: MobileSheetSection = 'top') => {
+    setMobileSheetSection(section);
+    setMobileSheetOpen(true);
+  }, []);
+
+  if (isMobile) {
+    const modelStatusDotClass =
+      webGpuSupported === false || engineError
+        ? 'bg-[#e5484d]'
+        : isDownloading || isModelLoading || isHydratingCache
+          ? 'bg-[#e5a00d] animate-pulse'
+          : isSessionReady
+            ? 'bg-[#8cc71a]'
+            : 'bg-[#71717a]';
+
+    const modelStatusLabel =
+      webGpuSupported === false
+        ? 'WebGPU unavailable — tap to view details'
+        : engineError
+          ? 'Engine error — tap to view details'
+          : isDownloading
+            ? 'Downloading model — tap to view progress'
+            : isModelLoading || isHydratingCache
+              ? 'Loading model — tap to view status'
+              : isSessionReady
+                ? 'Model ready (WebGPU NCHW) — tap for settings'
+                : 'Model not loaded — tap to load';
+
+    return (
+      <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-[#0d0d0f] text-[#f4f4f6]">
+        {/* Mobile Compact Top Bar */}
+        <header className="h-[48px] px-3 bg-[#16161a] border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0 select-none">
+          <div
+            aria-label="HYPR SCALE"
+            className="inline-flex items-baseline gap-[6px] text-[15px] leading-none whitespace-nowrap shrink-0"
+            style={{ fontFamily: "'Montserrat', sans-serif" }}
+          >
+            <span className="leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a]">
+              HYPR
+            </span>
+            <span
+              aria-hidden="true"
+              className="inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8]"
+            >
+              <span className="text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
+              <span className="text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318' }}>C</span>
+              <span className="text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336' }}>A</span>
+              <span className="text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354' }}>L</span>
+              <span className="text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372' }}>E</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="https://hyprframe.com/#top"
+              className="group inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[11px] font-medium leading-none text-[#a1a1aa] active:text-[#f4f4f6] active:border-[rgba(140,199,26,0.45)] transition-colors whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3 h-3 text-[#a1a1aa] group-active:text-[#8cc71a] shrink-0" />
+              <span>Back to Web</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => openMobileSheet('top')}
+              aria-label={modelStatusLabel}
+              title={modelStatusLabel}
+              className="w-8 h-8 rounded-[4px] bg-[#16161b] border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
+            >
+              <span className={`w-2.5 h-2.5 rounded-full ${modelStatusDotClass}`} />
+            </button>
+          </div>
+        </header>
+
+        {/* Compact Status Alert Strip on Mobile (WebGPU missing or Engine Error) */}
+        {(webGpuSupported === false || engineError) && (
+          <button
+            type="button"
+            onClick={() => openMobileSheet('top')}
+            className={`w-full px-3 py-2 border-b text-left flex items-center justify-between gap-2 shrink-0 ${
+              webGpuSupported === false
+                ? 'bg-[#e5a00d]/10 border-[#e5a00d]/25 text-[#f5c451]'
+                : 'bg-[#e5484d]/10 border-[#e5484d]/30 text-[#ff8a8e]'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium min-w-0">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                {webGpuSupported === false
+                  ? 'WebGPU required to run HYPR SCALE'
+                  : engineError?.title ?? 'Engine error'}
+              </span>
+            </span>
+            <span className="text-[10.5px] font-mono underline shrink-0">Details</span>
+          </button>
+        )}
+
+        {/* Primary Main Stage */}
+        <div className="flex-1 min-h-0 flex flex-col">
+          <ViewportStage
+            isMobile
+            sourceImage={sourceImage}
+            isLoadingImage={isLoadingImage}
+            outputCanvasRef={outputCanvasRef}
+            outputVersion={outputVersion}
+            hasOutput={hasOutput}
+            hasModel={Boolean(modelMeta && isSessionReady)}
+            phase={phase}
+            tiles={tiles}
+            telemetry={telemetry}
+            statusText={statusText}
+            cropMode={cropMode}
+            cropRegion={cropRegion}
+            outputRegion={outputRegion}
+            editingCrop={editingCrop}
+            onChangeCropOrigin={handleChangeCropOrigin}
+            onSetEditingCrop={setEditingCrop}
+            onCancelUpscale={handleCancelUpscale}
+            onDropFile={handleSelectImageFile}
+            onClearImage={handleClearImage}
+            onSelectSample={handleSelectSample}
+          />
+        </div>
+
+        {/* Sticky Bottom Action Bar */}
+        <div className="shrink-0 bg-[#131317] border-t border-[#24242b] px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] select-none">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openMobileSheet('top')}
+              aria-label="Open settings and model status"
+              className="h-11 px-3 rounded-[4px] bg-[#1c1c22] active:bg-[#26262e] border border-[#2c2c35] text-[#e4e4ea] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <SlidersHorizontal className="w-4 h-4 shrink-0 text-[#a1a1aa]" />
+              <span>Settings</span>
+            </button>
+
+            {!isRunning ? (
+              <button
+                type="button"
+                disabled={!canStartUpscale}
+                onClick={handleStartUpscale}
+                className="flex-1 h-11 px-4 rounded-[4px] bg-[#8cc71a] active:bg-[#7cb216] text-[#0d0d0f] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed"
+              >
+                <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                <span>{cropMode ? 'Upscale Crop 4×' : 'Upscale 4×'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleCancelUpscale}
+                className="flex-1 h-11 px-4 rounded-[4px] bg-[#e5484d]/15 active:bg-[#e5484d]/25 border border-[#e5484d]/50 text-[#ff8a8e] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                <span>Cancel</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={!hasOutput || isRunning || isExporting}
+              onClick={() => openMobileSheet('export')}
+              aria-label="Open export options"
+              className="h-11 px-3 rounded-[4px] bg-[#1c1c22] active:bg-[#26262e] border border-[#2c2c35] text-[#e4e4ea] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+            >
+              <Download className="w-4 h-4 shrink-0 text-[#8cc71a]" />
+              <span>Export</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Slide-Up Mobile Settings & Model Drawer */}
+        <MobileBottomSheet
+          open={mobileSheetOpen}
+          targetSection={mobileSheetSection}
+          onClose={() => setMobileSheetOpen(false)}
+          modelMeta={modelMeta}
+          isModelLoading={isModelLoading}
+          isHydratingCache={isHydratingCache}
+          downloadState={downloadState}
+          cacheEnabled={cacheEnabled}
+          hasCachedModel={hasCachedModel}
+          webGpuSupported={webGpuSupported}
+          webGpuNotice={webGpuNotice}
+          isSessionReady={isSessionReady}
+          notice={notice}
+          onLoadRemoteModel={handleLoadRemoteModel}
+          onCancelModelDownload={handleCancelModelDownload}
+          onToggleCache={handleToggleCache}
+          onClearCache={handleClearCache}
+          sourceImage={sourceImage}
+          tileSize={tileSize}
+          overlap={overlap}
+          cropMode={cropMode}
+          cropSize={cropSize}
+          cropRegion={cropRegion}
+          estimatedTileCount={estimatedTileCount}
+          onChangeTileSize={setTileSize}
+          onChangeOverlap={setOverlap}
+          onToggleCropMode={handleToggleCropMode}
+          onChangeCropSize={handleChangeCropSize}
+          onCenterCrop={handleCenterCrop}
+          phase={phase}
+          telemetry={telemetry}
+          statusText={statusText}
+          engineError={engineError}
+          hasOutput={hasOutput}
+          onDismissError={() => setEngineError(null)}
+          onQuickRecoverTile128={handleQuickRecoverTile128}
+          exportFormat={exportFormat}
+          exportQuality={exportQuality}
+          isExporting={isExporting}
+          onChangeExportFormat={setExportFormat}
+          onChangeExportQuality={setExportQuality}
+          onExportImage={handleExportImage}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-[#0d0d0f] text-[#f4f4f6]">

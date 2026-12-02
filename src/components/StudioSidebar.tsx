@@ -2,11 +2,11 @@ import React from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
   CloudDownload,
   Cpu,
   Crop,
   Download,
-  FileBox,
   HardDrive,
   Layers,
   Play,
@@ -167,7 +167,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
       {/* Studio Brand Header */}
-      <div className="px-4 py-3 border-b border-[#26262c] flex flex-col items-start shrink-0">
+      <div className="h-[48px] px-4 border-b border-[#26262c] flex items-center justify-between shrink-0">
         <div
           aria-label="HYPR SCALE"
           className="inline-flex items-baseline gap-[8px] text-[22px] leading-none whitespace-nowrap"
@@ -187,10 +187,13 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             <span className="text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372' }}>E</span>
           </span>
         </div>
+      </div>
 
+      {/* Back to Web Bar (directly below logo divider) */}
+      <div className="px-4 py-2 border-b border-[#26262c] shrink-0">
         <a
           href="https://hyprframe.com/#top"
-          className="group mt-[9px] inline-flex items-center gap-1.5 px-[10px] py-[5px] rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[12px] font-medium leading-none text-[#a1a1aa] hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6] hover:border-[rgba(140,199,26,0.45)] focus-visible:border-[rgba(140,199,26,0.45)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a] transition-colors duration-150"
+          className="group inline-flex items-center gap-1.5 px-[10px] py-[5px] rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[12px] font-medium leading-none text-[#a1a1aa] hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6] hover:border-[rgba(140,199,26,0.45)] focus-visible:border-[rgba(140,199,26,0.45)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a] transition-colors duration-150"
         >
           <ArrowLeft className="w-3.5 h-3.5 text-[#a1a1aa] group-hover:text-[#8cc71a] group-focus-visible:text-[#8cc71a] transition-colors duration-150 shrink-0" />
           <span>Back to Web</span>
@@ -235,7 +238,13 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
               </p>
             </div>
           ) : (
-            <div className="rounded-[4px] border border-[#2e2e36] bg-[#121216] p-3 space-y-2.5">
+            <div
+              className={`rounded-[4px] border bg-[#121216] transition-colors ${
+                !isDownloading && !isModelLoading && !isHydratingCache && modelMeta
+                  ? 'border-[rgba(140,199,26,0.25)] px-3 py-2.5'
+                  : 'border-[#2e2e36] p-3 space-y-2.5'
+              }`}
+            >
               {isDownloading ? (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -288,31 +297,11 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                   </p>
                 </div>
               ) : modelMeta ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <FileBox className="w-3.5 h-3.5 text-[#8cc71a] shrink-0" />
-                      <span
-                        className="text-[12px] font-mono text-[#f4f4f6] truncate"
-                        title={modelMeta.name}
-                      >
-                        {modelMeta.name}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono tabular-nums text-[#8e8e98] shrink-0">
-                      {formatBytesMb(modelMeta.sizeBytes)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#8e8e98]">
-                    <span>
-                      {hasCachedModel && modelMeta.fromCache
-                        ? 'Cached in IndexedDB'
-                        : 'Active in memory (not cached)'}
-                    </span>
-                    <span className="font-mono text-[10px] text-[#787882]">
-                      {modelMeta.source === 'local' ? 'Local' : 'Hugging Face'}
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#8cc71a] shrink-0" />
+                  <span className="text-[13px] font-medium text-[#f4f4f6] leading-none">
+                    Model ready
+                  </span>
                 </div>
               ) : (
                 <div className="space-y-2">

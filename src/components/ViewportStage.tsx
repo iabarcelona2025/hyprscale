@@ -55,6 +55,7 @@ interface ViewportStageProps {
   onDropFile: (file: File) => void;
   onClearImage: () => void;
   onSelectSample: (sampleId: string) => void;
+  isMobile?: boolean;
 }
 
 const ZOOM_PRESETS = [
@@ -85,6 +86,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   onDropFile,
   onClearImage,
   onSelectSample,
+  isMobile = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const beforeCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -137,12 +139,12 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     (w: number, h: number): number => {
       const container = containerRef.current;
       if (!container || w <= 0 || h <= 0) return 1;
-      const padding = 56;
+      const padding = isMobile ? 20 : 56;
       const availW = Math.max(120, container.clientWidth - padding);
       const availH = Math.max(120, container.clientHeight - padding);
       return Math.min(availW / w, availH / h, 4);
     },
-    []
+    [isMobile]
   );
 
   const applyFit = useCallback(() => {
@@ -236,7 +238,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
   // Pointer handlers for Pan / Split Divider / Crop Box
   const handleStagePointerDown = (e: React.PointerEvent) => {
-    if (!sourceImage || e.button !== 0) return;
+    if (!sourceImage || (e.pointerType === 'mouse' && e.button !== 0)) return;
     dragStateRef.current = {
       type: 'pan',
       startClientX: e.clientX,
@@ -252,7 +254,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
   const handleSplitPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
-    if (e.button !== 0) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     dragStateRef.current = {
       type: 'split',
       startClientX: e.clientX,
@@ -267,7 +269,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
   const handleCropPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
-    if (!cropRegion || isRunning || e.button !== 0) return;
+    if (!cropRegion || isRunning || (e.pointerType === 'mouse' && e.button !== 0)) return;
     dragStateRef.current = {
       type: 'crop',
       startClientX: e.clientX,
@@ -361,7 +363,8 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         }}
       />
 
-      {/* Top Inspection Toolbar */}
+      {/* Top Inspection Toolbar (Desktop only) */}
+      {!isMobile && (
       <header className="h-[48px] px-4 bg-[#16161a] border-b border-[#26262c] flex items-center justify-between gap-4 shrink-0 overflow-x-auto">
         {/* Left Controls: Comparator View, Source Resolution & Change/Clear Image */}
         <div className="flex items-center gap-3 shrink-0">
@@ -566,6 +569,40 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           </div>
         </div>
       </header>
+      )}
+
+      {/* Mobile Compact Loaded-Image Top Bar */}
+      {isMobile && sourceImage && (
+        <div className="px-3 py-2 bg-[#16161a]/95 border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0">
+          <span className="text-[11px] font-mono tabular-nums text-[#8e8e98] truncate">
+            {sourceImage.width}×{sourceImage.height} →{' '}
+            <span className="text-[#8cc71a] font-medium">
+              {sourceImage.width * SCALE_FACTOR}×{sourceImage.height * SCALE_FACTOR}
+            </span>
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={isRunning || isLoadingImage}
+              onClick={() => stageFileInputRef.current?.click()}
+              className="h-7 px-2.5 rounded-[4px] bg-[#1f1f26] border border-[#32323a] active:border-[#8cc71a] text-[#e4e4e7] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40"
+            >
+              <Upload className="w-3 h-3 shrink-0" />
+              Change
+            </button>
+            <button
+              type="button"
+              disabled={isRunning || isLoadingImage}
+              onClick={onClearImage}
+              aria-label="Clear loaded image"
+              className="h-7 px-2 rounded-[4px] border border-[#26262c] bg-[#101014] active:border-[#e5484d]/50 text-[#8e8e98] active:text-[#ff8a8e] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40"
+            >
+              <X className="w-3 h-3 shrink-0" />
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Interactive Canvas Stage */}
       <div
@@ -581,11 +618,11 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         }}
         onDragLeave={() => setStageDragOver(false)}
         onDrop={handleDropOnStage}
-        className={`flex-1 relative overflow-hidden studio-stage-bg select-none ${
+        className={`flex-1 min-h-0 relative overflow-hidden studio-stage-bg select-none ${
           sourceImage
             ? isDraggingStage
-              ? 'cursor-grabbing'
-              : 'cursor-grab'
+              ? 'cursor-grabbing touch-none'
+              : 'cursor-grab touch-none'
             : 'cursor-default'
         }`}
       >
@@ -600,6 +637,101 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
         {/* Empty State */}
         {!sourceImage ? (
+          isMobile ? (
+            <div className="w-full h-full overflow-y-auto overscroll-contain flex items-center justify-center p-4">
+              <div className="w-full max-w-[420px] my-auto bg-[#16161a] border border-[#26262c] rounded-[8px] p-4 space-y-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-[#8cc71a]">
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span className="text-[11px] font-mono">4× Super-Resolution Stage</span>
+                  </div>
+                  <h1 className="text-[17px] font-semibold text-[#f4f4f6] tracking-tight leading-snug">
+                    Load an image to inspect &amp; upscale
+                  </h1>
+                  <p className="text-[12px] text-[#8e8e98] leading-relaxed">
+                    Select a PNG, JPEG, or WebP from your device or try a built-in sample below.
+                  </p>
+                </div>
+
+                {/* Touch-Friendly Highlighted Dropzone Card */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Select image from device"
+                  onClick={() => stageFileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      stageFileInputRef.current?.click();
+                    }
+                  }}
+                  className="rounded-[6px] border border-dashed border-[rgba(140,199,26,0.32)] bg-[#131317] bg-[linear-gradient(135deg,rgba(140,199,26,0.04)_0%,rgba(140,199,26,0.04)_100%)] p-3.5 space-y-3 active:border-[rgba(140,199,26,0.65)] transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-[4px] bg-[rgba(140,199,26,0.08)] border border-[rgba(140,199,26,0.22)] flex items-center justify-center shrink-0">
+                      <ImageIcon className="w-4 h-4 text-[#8cc71a]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-medium text-[#f4f4f6] truncate">
+                        PNG, JPG, or WebP
+                      </p>
+                      <p className="text-[11px] text-[#8e8e98] truncate">
+                        Processed 100% locally in WebGPU
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      stageFileInputRef.current?.click();
+                    }}
+                    className="w-full h-11 px-4 rounded-[4px] bg-[rgba(140,199,26,0.12)] border border-[rgba(140,199,26,0.4)] active:border-[#8cc71a] active:bg-[rgba(140,199,26,0.2)] text-[#ffffff] text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Upload className="w-4 h-4 shrink-0 text-[#8cc71a]" />
+                    Select Image
+                  </button>
+                </div>
+
+                {/* Built-in Samples (Compact 3-Column Grid) */}
+                <div className="space-y-2">
+                  <p className="text-[11px] font-medium text-[#8e8e98]">Built-in samples</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {BUILTIN_SAMPLES.map((sample) => (
+                      <button
+                        key={sample.id}
+                        type="button"
+                        onClick={() => onSelectSample(sample.id)}
+                        className="group text-left rounded-[4px] border border-[#26262c] bg-[#121216] active:border-[#8cc71a]/70 overflow-hidden transition-colors"
+                      >
+                        <div className="aspect-[4/3] w-full bg-[#0d0d0f] overflow-hidden">
+                          <img
+                            src={sample.url}
+                            alt={sample.label}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="p-1.5 space-y-0.5">
+                          <p className="text-[11px] font-medium text-[#f4f4f6] truncate">
+                            {sample.label}
+                          </p>
+                          <p className="text-[9.5px] font-mono text-[#8e8e98] truncate">
+                            {sample.targetWidth}×{sample.targetHeight}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="pt-1 border-t border-[#26262c] text-[9.5px] text-[#8e8e98] text-center truncate">
+                  Model: 4xNomos2_hq_atd by helaman (CC-BY-4.0) · WebGPU local
+                </p>
+              </div>
+            </div>
+          ) : (
           <div className="w-full h-full flex items-center justify-center p-8">
             <div className="max-w-lg w-full bg-[#16161a] border border-[#26262c] rounded-[6px] p-6 space-y-5">
               <div className="space-y-1.5">
@@ -700,6 +832,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
               </div>
             </div>
           </div>
+          )
         ) : (
           /* Zoom & Pan Transform Layer */
           <div className="w-full h-full flex items-center justify-center">
@@ -818,7 +951,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                       boxShadow: '0 0 0 9999px rgba(13, 13, 15, 0.62)',
                       borderWidth: `${Math.max(1.5, 1.5 / zoom)}px`,
                     }}
-                    className="absolute border-[#8cc71a] cursor-move pointer-events-auto"
+                    className="absolute border-[#8cc71a] cursor-move pointer-events-auto touch-none"
                   >
                     {/* Center crosshair */}
                     <div
@@ -848,7 +981,9 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 <div
                   onPointerDown={handleSplitPointerDown}
                   style={{ left: `${splitPercent}%` }}
-                  className="absolute top-0 bottom-0 -translate-x-1/2 w-6 cursor-ew-resize z-20 flex items-center justify-center"
+                  className={`absolute top-0 bottom-0 -translate-x-1/2 cursor-ew-resize z-20 flex items-center justify-center touch-none ${
+                    isMobile ? 'w-11' : 'w-6'
+                  }`}
                 >
                   {/* Crisp 1px vertical hairline (counter-scaled width for hairline sharpness) */}
                   <div
@@ -858,9 +993,11 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                   {/* Tactile grip handle counter-scaled to stay constant UI size */}
                   <div
                     style={{ transform: `scale(${1 / zoom})` }}
-                    className="absolute w-7 h-9 rounded-[4px] bg-[#16161a] border border-[#8cc71a] text-[#8cc71a] shadow-lg flex items-center justify-center"
+                    className={`absolute rounded-[4px] bg-[#16161a] border border-[#8cc71a] text-[#8cc71a] shadow-lg flex items-center justify-center touch-none ${
+                      isMobile ? 'w-9 h-10' : 'w-7 h-9'
+                    }`}
                   >
-                    <ChevronsLeftRight className="w-3.5 h-3.5" />
+                    <ChevronsLeftRight className={isMobile ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
                   </div>
                 </div>
               )}
@@ -874,7 +1011,11 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
             role="status"
             aria-live="polite"
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute top-3 left-1/2 -translate-x-1/2 z-30 w-[min(460px,calc(100%-32px))] bg-[#16161a]/95 backdrop-blur-md border border-[#35353f] rounded-[6px] shadow-[0_14px_36px_rgba(0,0,0,0.7)] px-4 py-3 space-y-2.5"
+            className={`absolute left-1/2 -translate-x-1/2 z-30 bg-[#16161a]/95 backdrop-blur-md border border-[#35353f] rounded-[6px] shadow-[0_14px_36px_rgba(0,0,0,0.7)] space-y-2.5 ${
+              isMobile
+                ? 'top-2.5 w-[calc(100%-20px)] max-w-[400px] px-3 py-2.5'
+                : 'top-3 w-[min(460px,calc(100%-32px))] px-4 py-3'
+            }`}
           >
             {(() => {
               const hudPct =
@@ -889,16 +1030,20 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
               return (
                 <>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-[24px] leading-none font-mono font-bold tabular-nums text-[#8cc71a] shrink-0">
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`leading-none font-mono font-bold tabular-nums text-[#8cc71a] shrink-0 ${
+                          isMobile ? 'text-[20px]' : 'text-[24px]'
+                        }`}
+                      >
                         {hudPct}%
                       </span>
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-[12px] font-mono font-medium text-[#f4f4f6] tabular-nums truncate">
                           {primaryLabel}
                         </p>
-                        <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#8e8e98] whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 text-[10.5px] font-mono tabular-nums text-[#8e8e98] whitespace-nowrap">
                           <span>Elapsed {formatHudSeconds(telemetry.elapsedMs)}</span>
                           <span aria-hidden="true">·</span>
                           <span>
@@ -951,9 +1096,85 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
             )}
           </>
         )}
+        {/* Mobile Floating Comparator Controls (Bottom of Stage) */}
+        {isMobile && sourceImage && showComparator && !isRunning && (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-16px)] flex items-center gap-1.5 px-1.5 py-1 rounded-[6px] bg-[#16161a]/92 backdrop-blur-md border border-[#2c2c35] shadow-[0_8px_24px_rgba(0,0,0,0.65)] overflow-x-auto"
+          >
+            <div className="flex items-center gap-0.5 p-0.5 bg-[#101014] border border-[#26262c] rounded-[4px] shrink-0">
+              {(['split', 'after', 'before'] as ViewMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  className={`px-2 py-1 text-[11px] font-medium capitalize rounded-[3px] transition-colors whitespace-nowrap ${
+                    viewMode === mode
+                      ? 'bg-[#26262c] text-[#f4f4f6]'
+                      : 'text-[#8e8e98]'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setBeforeScaleMode((m) => (m === 'bicubic' ? 'nearest' : 'bicubic'))
+              }
+              className="px-2 py-1 text-[10.5px] font-mono rounded-[4px] bg-[#101014] border border-[#26262c] text-[#c5c5cf] whitespace-nowrap shrink-0"
+            >
+              {beforeScaleMode === 'bicubic' ? 'Bicubic' : 'Nearest'}
+            </button>
+
+            <button
+              type="button"
+              onClick={applyFit}
+              className="px-2 py-1 text-[10.5px] font-mono rounded-[4px] bg-[#101014] border border-[#26262c] text-[#c5c5cf] whitespace-nowrap shrink-0"
+            >
+              Fit
+            </button>
+
+            {cropMode && (
+              <button
+                type="button"
+                onClick={() => onSetEditingCrop(true)}
+                className="px-2 py-1 text-[10.5px] font-medium rounded-[4px] bg-[#8cc71a]/12 border border-[#8cc71a]/35 text-[#8cc71a] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <Crop className="w-3 h-3" />
+                Crop
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Mobile Floating Crop Reticle Hint */}
+        {isMobile && sourceImage && cropMode && !showComparator && !isRunning && (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#16161a]/92 backdrop-blur-md border border-[#2c2c35] shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+          >
+            <Crop className="w-3.5 h-3.5 text-[#8cc71a] shrink-0" />
+            <span className="text-[11px] text-[#f4f4f6] whitespace-nowrap">
+              Drag box to position crop
+            </span>
+            {hasOutput && (
+              <button
+                type="button"
+                onClick={() => onSetEditingCrop(false)}
+                className="px-2 py-0.5 text-[10.5px] font-medium rounded-[3px] bg-[#26262c] text-[#f4f4f6] whitespace-nowrap"
+              >
+                Output
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Studio Attribution Footer */}
+      {/* Studio Attribution Footer (Desktop only) */}
+      {!isMobile && (
       <footer className="h-[28px] px-4 bg-[#16161a] border-t border-[#26262c] flex items-center justify-between gap-4 text-[9.5px] text-[#8e8e98] shrink-0">
         <span className="truncate">
           Model: 4xNomos2_hq_atd by helaman (CC-BY-4.0) · 100% local in-browser processing
@@ -966,6 +1187,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           </span>
         )}
       </footer>
+      )}
     </main>
   );
 };
