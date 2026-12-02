@@ -25,17 +25,6 @@ import type {
 import { BUILTIN_SAMPLES } from '../lib/samples';
 import { SCALE_FACTOR } from '../lib/onnxEngine';
 
-function formatHudSeconds(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return '0s';
-  const totalSecs = Math.floor(ms / 1000);
-  if (totalSecs < 60) {
-    return `${totalSecs}s`;
-  }
-  const mins = Math.floor(totalSecs / 60);
-  const secs = totalSecs % 60;
-  return `${mins}m ${secs.toString().padStart(2, '0')}s`;
-}
-
 function lerpChannel(a: number, b: number, t: number): number {
   return Math.round(a + (b - a) * t);
 }
@@ -111,10 +100,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   hasOutput,
   hasModel,
   phase,
-  isCancelling = false,
   tiles,
-  telemetry,
-  statusText,
   cropMode,
   cropRegion,
   outputRegion,
@@ -1283,77 +1269,6 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 </div>
               )}
             </div>
-          </div>
-        )}
-
-        {/* Prominent Floating Upscaling Progress HUD (Top-Center) */}
-        {isRunning && (
-          <div
-            role="status"
-            aria-live="polite"
-            onPointerDown={(e) => e.stopPropagation()}
-            className={`absolute left-1/2 -translate-x-1/2 z-30 bg-[#16161a]/95 backdrop-blur-md border border-[#35353f] rounded-[6px] shadow-[0_14px_36px_rgba(0,0,0,0.7)] space-y-2.5 ${
-              isMobile
-                ? 'top-2.5 w-auto min-w-[260px] max-w-[calc(100%-20px)] px-3.5 py-2.5'
-                : 'top-3 w-auto min-w-[300px] max-w-[min(380px,calc(100%-32px))] px-4 py-3'
-            }`}
-          >
-            {(() => {
-              const hudPct = Math.max(0, Math.min(100, telemetry.progressPct));
-              const tilePct = Math.max(0, Math.min(100, telemetry.tileProgressPct));
-              const barWidthPct = hudPct > 0 ? hudPct : 2.5;
-              const tileLabel = `${Math.min(
-                telemetry.totalTiles || 1,
-                telemetry.completedTiles + 1
-              )} / ${telemetry.totalTiles || 1} (${tilePct}%)...`;
-              const primaryLabel = isCancelling
-                ? statusText
-                  ? /\bUpscaling\b/i.test(statusText)
-                    ? statusText.replace(/\bUpscaling\b/i, 'Cancelling')
-                    : 'Cancelling...'
-                  : `Cancelling tile ${tileLabel}`
-                : statusText ?? `Upscaling tile ${tileLabel}`;
-
-              return (
-                <>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`leading-none font-mono font-bold tabular-nums text-[#8cc71a] shrink-0 ${
-                        isMobile ? 'text-[20px]' : 'text-[24px]'
-                      }`}
-                    >
-                      {hudPct}%
-                    </span>
-                    <div className="min-w-0 space-y-0.5">
-                      <p
-                        className={`text-[12px] font-mono font-medium tabular-nums whitespace-nowrap truncate ${
-                          isCancelling ? 'text-[#ff8a8e]' : 'text-[#f4f4f6]'
-                        }`}
-                      >
-                        {primaryLabel}
-                      </p>
-                      <div className="flex items-center gap-1.5 text-[10.5px] font-mono tabular-nums text-[#8e8e98] whitespace-nowrap">
-                        <span>Elapsed {formatHudSeconds(telemetry.elapsedMs)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          Estimated{' '}
-                          {telemetry.completedTiles > 0
-                            ? formatHudSeconds(telemetry.etaMs)
-                            : 'Estimating...'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="w-full h-1.5 bg-[#26262c] rounded-[2px] overflow-hidden">
-                    <div
-                      className="h-full bg-[#8cc71a] transition-[width] duration-[180ms] ease-linear"
-                      style={{ width: `${barWidthPct}%` }}
-                    />
-                  </div>
-                </>
-              );
-            })()}
           </div>
         )}
 
