@@ -13,6 +13,7 @@ import { StudioSidebar } from './components/StudioSidebar';
 import { ViewportStage } from './components/ViewportStage';
 import { MobileBottomSheet, type MobileDrawerMode } from './components/MobileBottomSheet';
 import { OnboardingTour } from './components/OnboardingTour';
+import { OpticalLensBackdrop } from './components/OpticalLensBackdrop';
 import { isInitialMobileViewport, useIsMobile } from './hooks/useIsMobile';
 import {
   clearModelCache,
@@ -1257,18 +1258,20 @@ export default function App() {
     return (
       <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-[#0d0d0f] text-[#f4f4f6]">
         {/* Mobile Compact Top Bar */}
-        <header className="h-[48px] px-3 bg-[#16161a] border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0 select-none">
+        <header className="relative overflow-hidden h-[48px] px-3 bg-[#121216] border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0 select-none">
+          <OpticalLensBackdrop />
+
           <div
             aria-label="HYPR SCALE"
-            className="inline-flex items-baseline gap-[6px] text-[15px] leading-none whitespace-nowrap shrink-0"
+            className="relative z-10 inline-flex items-baseline gap-[7px] text-[17.5px] leading-none whitespace-nowrap shrink-0"
             style={{ fontFamily: "'Montserrat', sans-serif" }}
           >
-            <span className="leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a]">
+            <span className="leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a] studio-brand-shadow-hypr">
               HYPR
             </span>
             <span
               aria-hidden="true"
-              className="isolate inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8]"
+              className="isolate inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8] studio-brand-shadow-scale"
             >
               <span className="relative inline-block z-[5] scale-letter-first text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
               <span className="relative inline-block z-[4] scale-letter-emerge text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318', animationDelay: '240ms' }}>C</span>
@@ -1278,10 +1281,10 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="relative z-10 flex items-center gap-2 shrink-0">
             <a
               href="https://hyprframe.com/#top"
-              className="group inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[11px] font-medium leading-none text-[#a1a1aa] active:text-[#f4f4f6] active:border-[rgba(140,199,26,0.45)] transition-colors whitespace-nowrap"
+              className="group inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] text-[11px] font-medium leading-none text-[#a1a1aa] active:text-[#f4f4f6] active:border-[rgba(140,199,26,0.45)] transition-colors whitespace-nowrap"
             >
               <ArrowLeft className="w-3 h-3 text-[#a1a1aa] group-active:text-[#8cc71a] shrink-0" />
               <span>Back to Web</span>
@@ -1292,7 +1295,7 @@ export default function App() {
               onClick={() => openMobileDrawer('settings')}
               aria-label={modelStatusLabel}
               title={modelStatusLabel}
-              className="w-8 h-8 rounded-[4px] bg-[#16161b] border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
             >
               <span className={`w-2.5 h-2.5 rounded-full ${modelStatusDotClass}`} />
             </button>
