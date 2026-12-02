@@ -1327,7 +1327,7 @@ export default function App() {
 
         {/* Primary Main Stage */}
         <div className="flex-1 min-h-0 flex flex-col relative">
-          {/* Mobile Floating Model Loading Banner (< 768px only) */}
+          {/* Mobile Centered Model Loading Pop-up (< 768px only) */}
           {(() => {
             const showMobileLoadingBanner =
               (isDownloading || isHydratingCache || isModelLoading) && !isSessionReady;
@@ -1341,31 +1341,31 @@ export default function App() {
                 role="status"
                 aria-live="polite"
                 aria-hidden={!showMobileLoadingBanner}
-                className={`absolute top-0 inset-x-0 z-40 pointer-events-none transition-[opacity,transform] duration-250 ease-out ${
+                className={`fixed inset-0 z-40 flex items-center justify-center p-5 pointer-events-none transition-[opacity,transform] duration-250 ease-out ${
                   showMobileLoadingBanner
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 -translate-y-2'
+                    ? 'opacity-100 scale-100'
+                    : 'opacity-0 scale-95'
                 }`}
               >
-                <div className="mx-3 mt-2 rounded-[10px] border border-[rgba(140,199,26,0.35)] bg-[rgba(22,22,27,0.94)] backdrop-blur-[10px] shadow-[0_12px_32px_rgba(0,0,0,0.6)] overflow-hidden">
-                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="w-full max-w-[340px] rounded-[12px] border border-[rgba(140,199,26,0.35)] bg-[rgba(22,22,27,0.95)] backdrop-blur-[10px] shadow-[0_18px_44px_rgba(0,0,0,0.72)] overflow-hidden">
+                  <div className="px-4 py-3.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Loader2
                         className="w-4 h-4 text-[#8cc71a] animate-spin shrink-0"
                         aria-hidden="true"
                       />
-                      <span className="text-[12.5px] font-medium text-[#f4f4f6] truncate">
+                      <span className="text-[13px] font-medium text-[#f4f4f6] truncate">
                         {bannerText}
                       </span>
                     </div>
 
-                    <span className="text-[12px] font-mono font-semibold tabular-nums text-[#8cc71a] shrink-0">
+                    <span className="text-[13px] font-mono font-semibold tabular-nums text-[#8cc71a] shrink-0">
                       {mobilePct}%
                     </span>
                   </div>
 
                   {/* Bottom Edge Lime Progress Bar */}
-                  <div className="w-full h-[2.5px] bg-[#26262c]/80 overflow-hidden">
+                  <div className="w-full h-[3px] bg-[#26262c]/80 overflow-hidden">
                     <div
                       className="h-full w-full bg-[#8cc71a] origin-left transition-transform duration-150 ease-out"
                       style={{
