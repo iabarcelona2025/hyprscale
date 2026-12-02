@@ -126,6 +126,7 @@ export default function App() {
   const [engineError, setEngineError] = useState<EngineError | null>(null);
   const [hasOutput, setHasOutput] = useState(false);
   const [outputRegion, setOutputRegion] = useState<CropRegion | null>(null);
+  const [outputWasCropped, setOutputWasCropped] = useState(false);
   const [outputVersion, setOutputVersion] = useState(0);
 
   // Export state
@@ -389,6 +390,7 @@ export default function App() {
       setCropRegion(computeCenteredCrop(img.width, img.height, cropSize));
       setHasOutput(false);
       setOutputRegion(null);
+      setOutputWasCropped(false);
       setTiles([]);
       setPhase('idle');
       setTelemetry(EMPTY_TELEMETRY);
@@ -432,6 +434,7 @@ export default function App() {
     setCropRegion(null);
     setHasOutput(false);
     setOutputRegion(null);
+    setOutputWasCropped(false);
     setTiles([]);
     setPhase('idle');
     setTelemetry(EMPTY_TELEMETRY);
@@ -471,9 +474,38 @@ export default function App() {
         setEditingCrop(true);
       } else {
         setEditingCrop(false);
+        const hasCroppedResult =
+          outputWasCropped ||
+          Boolean(
+            outputRegion &&
+              sourceImage &&
+              (outputRegion.x !== 0 ||
+                outputRegion.y !== 0 ||
+                outputRegion.width !== sourceImage.width ||
+                outputRegion.height !== sourceImage.height)
+          );
+
+        if (hasCroppedResult) {
+          setHasOutput(false);
+          setOutputRegion(null);
+          setOutputWasCropped(false);
+          setTiles([]);
+          setPhase('idle');
+          setStatusText(null);
+          setTelemetry(EMPTY_TELEMETRY);
+          setOutputVersion((v) => v + 1);
+
+          const outCanvas = outputCanvasRef.current;
+          if (outCanvas) {
+            const ctx = outCanvas.getContext('2d');
+            ctx?.clearRect(0, 0, outCanvas.width, outCanvas.height);
+            outCanvas.width = 0;
+            outCanvas.height = 0;
+          }
+        }
       }
     },
-    [sourceImage, cropSize]
+    [sourceImage, cropSize, outputWasCropped, outputRegion]
   );
 
   const handleChangeCropSize = useCallback(
@@ -514,9 +546,12 @@ export default function App() {
   // Estimated tile count for current settings
   const estimatedTileCount = useMemo(() => {
     if (!sourceImage) return 0;
-    const w = cropMode && cropRegion ? cropRegion.width : sourceImage.width;
-    const h = cropMode && cropRegion ? cropRegion.height : sourceImage.height;
-    return buildTilePlan(w, h, tileSize, overlap).length;
+    const isQuickCrop = Boolean(cropMode && cropRegion);
+    const w = isQuickCrop ? cropRegion!.width : sourceImage.width;
+    const h = isQuickCrop ? cropRegion!.height : sourceImage.height;
+    const effectiveTileSize = isQuickCrop ? Math.max(tileSize, w, h) : tileSize;
+    const effectiveOverlap = isQuickCrop ? 0 : overlap;
+    return buildTilePlan(w, h, effectiveTileSize, effectiveOverlap).length;
   }, [sourceImage, cropMode, cropRegion, tileSize, overlap]);
 
   // Execute tiled 4x upscale
@@ -525,17 +560,28 @@ export default function App() {
     const outCanvas = outputCanvasRef.current;
     if (!session || !sourceImage || !outCanvas) return;
 
-    const targetRegion: CropRegion =
-      cropMode && cropRegion
-        ? { ...cropRegion }
-        : { x: 0, y: 0, width: sourceImage.width, height: sourceImage.height };
+    const isQuickCrop = Boolean(cropMode && cropRegion);
+    const targetRegion: CropRegion = isQuickCrop
+      ? { ...cropRegion! }
+      : { x: 0, y: 0, width: sourceImage.width, height: sourceImage.height };
 
-    const initialPlan = buildTilePlan(targetRegion.width, targetRegion.height, tileSize, overlap);
+    const effectiveTileSize = isQuickCrop
+      ? Math.max(tileSize, targetRegion.width, targetRegion.height)
+      : tileSize;
+    const effectiveOverlap = isQuickCrop ? 0 : overlap;
+
+    const initialPlan = buildTilePlan(
+      targetRegion.width,
+      targetRegion.height,
+      effectiveTileSize,
+      effectiveOverlap
+    );
     const totalCount = initialPlan.length;
 
     setEngineError(null);
     setEditingCrop(false);
     setOutputRegion(targetRegion);
+    setOutputWasCropped(isQuickCrop);
     setTiles(initialPlan);
     setTelemetry({
       completedTiles: 0,
@@ -580,8 +626,8 @@ export default function App() {
         session,
         sourceCanvas: sourceImage.canvas,
         region: targetRegion,
-        tileSize,
-        overlap,
+        tileSize: effectiveTileSize,
+        overlap: effectiveOverlap,
         outputCanvas: outCanvas,
         signal: controller.signal,
         onPlanReady: (plan) => {

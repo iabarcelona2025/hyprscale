@@ -2,9 +2,7 @@ import * as ort from 'onnxruntime-web/webgpu';
 import type {
   CropRegion,
   EngineError,
-  TileOverlap,
   TileRect,
-  TileSize,
 } from '../types/upscaler';
 
 export const ORT_VERSION = '1.31.1';
@@ -81,9 +79,30 @@ export async function createUpscalerSession(
 export function buildTilePlan(
   regionWidth: number,
   regionHeight: number,
-  tileSize: TileSize,
-  overlap: TileOverlap
+  tileSize: number,
+  overlap: number
 ): TileRect[] {
+  if (regionWidth <= tileSize && regionHeight <= tileSize) {
+    return [
+      {
+        index: 0,
+        row: 0,
+        col: 0,
+        coreX: 0,
+        coreY: 0,
+        coreW: regionWidth,
+        coreH: regionHeight,
+        padX: 0,
+        padY: 0,
+        padW: regionWidth,
+        padH: regionHeight,
+        cropLeft: 0,
+        cropTop: 0,
+        status: 'pending',
+      },
+    ];
+  }
+
   const tiles: TileRect[] = [];
   const cols = Math.max(1, Math.ceil(regionWidth / tileSize));
   const rows = Math.max(1, Math.ceil(regionHeight / tileSize));
@@ -243,8 +262,8 @@ export interface RunTiledUpscaleParams {
   session: ort.InferenceSession;
   sourceCanvas: HTMLCanvasElement;
   region: CropRegion;
-  tileSize: TileSize;
-  overlap: TileOverlap;
+  tileSize: number;
+  overlap: number;
   outputCanvas: HTMLCanvasElement;
   signal: AbortSignal;
   onPlanReady?: (tiles: TileRect[]) => void;

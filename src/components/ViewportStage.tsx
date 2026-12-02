@@ -192,6 +192,15 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     }
   }, [stageW, stageH, sourceImage?.id, showComparator, applyFit]);
 
+  // Also reset pan/zoom to fit whenever Quick-Test Crop is turned off
+  const prevCropModeRef = useRef<boolean>(cropMode);
+  useEffect(() => {
+    if (prevCropModeRef.current && !cropMode && stageW > 0 && stageH > 0) {
+      applyFit();
+    }
+    prevCropModeRef.current = cropMode;
+  }, [cropMode, stageW, stageH, applyFit]);
+
   // Refit on window resize when in Fit mode
   useEffect(() => {
     if (!isFitMode) return;
