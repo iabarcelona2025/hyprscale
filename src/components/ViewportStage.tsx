@@ -34,6 +34,36 @@ function formatHudSeconds(ms: number): string {
   return `${mins}m ${secs.toString().padStart(2, '0')}s`;
 }
 
+function lerpChannel(a: number, b: number, t: number): number {
+  return Math.round(a + (b - a) * t);
+}
+
+function getComparatorBadgeStyle(rawWeight: number): React.CSSProperties {
+  const w = Math.max(0, Math.min(1, rawWeight));
+  const textR = lerpChannel(142, 140, w);
+  const textG = lerpChannel(142, 199, w);
+  const textB = lerpChannel(152, 26, w);
+
+  const borderR = lerpChannel(38, 140, w);
+  const borderG = lerpChannel(38, 199, w);
+  const borderB = lerpChannel(44, 26, w);
+  const borderA = +(0.95 + (0.58 - 0.95) * w).toFixed(3);
+
+  const bgR = lerpChannel(13, 20, w);
+  const bgG = lerpChannel(13, 26, w);
+  const bgB = lerpChannel(15, 14, w);
+  const bgA = +(0.8 + 0.08 * w).toFixed(3);
+
+  const glowA = +(0.22 * w).toFixed(3);
+
+  return {
+    color: `rgb(${textR}, ${textG}, ${textB})`,
+    borderColor: `rgba(${borderR}, ${borderG}, ${borderB}, ${borderA})`,
+    backgroundColor: `rgba(${bgR}, ${bgG}, ${bgB}, ${bgA})`,
+    boxShadow: w > 0.01 ? `0 0 ${Math.round(12 * w)}px rgba(140, 199, 26, ${glowA})` : 'none',
+  };
+}
+
 interface ViewportStageProps {
   sourceImage: SourceImageData | null;
   isLoadingImage: boolean;
@@ -1082,20 +1112,37 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         )}
 
         {/* Quiet Floating Split Corner Labels (Viewport-anchored, never scaled) */}
-        {sourceImage && showComparator && (
-          <>
-            {viewMode !== 'after' && (
-              <div className="absolute top-3 left-3 z-10 px-2 py-1 rounded-[3px] bg-[#0d0d0f]/80 border border-[#26262c] text-[11px] font-mono text-[#d4d4dc] pointer-events-none">
-                Before
-              </div>
-            )}
-            {viewMode !== 'before' && (
-              <div className="absolute top-3 right-3 z-10 px-2 py-1 rounded-[3px] bg-[#0d0d0f]/80 border border-[#8cc71a]/40 text-[11px] font-mono text-[#8cc71a] pointer-events-none">
-                After
-              </div>
-            )}
-          </>
-        )}
+        {sourceImage && showComparator && (() => {
+          const beforeWeight =
+            viewMode === 'split'
+              ? Math.max(0, Math.min(1, splitPercent / 100))
+              : viewMode === 'before'
+                ? 1
+                : 0;
+          const afterWeight =
+            viewMode === 'split' ? 1 - beforeWeight : viewMode === 'after' ? 1 : 0;
+
+          return (
+            <>
+              {viewMode !== 'after' && (
+                <div
+                  style={getComparatorBadgeStyle(beforeWeight)}
+                  className="absolute top-3 left-3 z-10 px-2 py-1 rounded-[3px] border text-[11px] font-mono pointer-events-none"
+                >
+                  Before
+                </div>
+              )}
+              {viewMode !== 'before' && (
+                <div
+                  style={getComparatorBadgeStyle(afterWeight)}
+                  className="absolute top-3 right-3 z-10 px-2 py-1 rounded-[3px] border text-[11px] font-mono pointer-events-none"
+                >
+                  After
+                </div>
+              )}
+            </>
+          );
+        })()}
         {/* Mobile Floating Comparator Controls (Bottom of Stage) */}
         {isMobile && sourceImage && showComparator && !isRunning && (
           <div
