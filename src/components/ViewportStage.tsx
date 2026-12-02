@@ -183,9 +183,20 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     startCropY: 0,
   });
 
+  const activeTouchPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStateRef = useRef<{
+    startDist: number;
+    startZoom: number;
+    startPanX: number;
+    startPanY: number;
+    startMidX: number;
+    startMidY: number;
+  } | null>(null);
+
   const stageFrameRef = useRef<HTMLDivElement>(null);
 
   const isRunning = phase === 'running';
+  const isMobileRenderLocked = isMobile && isRunning;
   const isResultReady = Boolean(!isRunning && phase === 'completed' && hasOutput && outputRegion);
   const showOutputStage = Boolean((isRunning || isResultReady) && outputRegion && !editingCrop);
   const canCompare = Boolean(isResultReady && !editingCrop);
@@ -204,7 +215,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     (w: number, h: number): number => {
       const container = containerRef.current;
       if (!container || w <= 0 || h <= 0) return 1;
-      const padding = isMobile ? 20 : 56;
+      const padding = isMobile ? 24 : 56;
       const availW = Math.max(120, container.clientWidth - padding);
       const availH = Math.max(120, container.clientHeight - padding);
       return Math.min(availW / w, availH / h, 4);
@@ -227,6 +238,19 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     }
   }, [stageW, stageH, sourceImage?.id, showOutputStage, applyFit]);
 
+  // Mobile (< 768px) only: snap & hold centered fit while upscaling is active and cancel in-flight touches
+  useEffect(() => {
+    if (!isMobileRenderLocked) return;
+    dragStateRef.current.type = null;
+    activeTouchPointersRef.current.clear();
+    pinchStateRef.current = null;
+    setIsDraggingStage(false);
+    setIsDraggingSplit(false);
+    if (stageW > 0 && stageH > 0) {
+      applyFit();
+    }
+  }, [isMobileRenderLocked, stageW, stageH, applyFit]);
+
   // Also reset pan/zoom to fit whenever Quick-Test Crop is turned off
   const prevCropModeRef = useRef<boolean>(cropMode);
   useEffect(() => {
@@ -236,17 +260,37 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     prevCropModeRef.current = cropMode;
   }, [cropMode, stageW, stageH, applyFit]);
 
-  // Refit on window resize when in Fit mode
+  // Refit on container or window resize when in Fit mode (or while locked during mobile rendering)
   useEffect(() => {
-    if (!isFitMode) return;
+    const container = containerRef.current;
+    if (!container) return;
+
     const handleResize = () => {
-      if (stageW > 0 && stageH > 0) {
+      if (stageW <= 0 || stageH <= 0) return;
+      if (isFitMode || isMobileRenderLocked) {
         setZoom(computeFitZoom(stageW, stageH));
+        if (isMobile) {
+          setPan({ x: 0, y: 0 });
+        }
       }
     };
+
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [isFitMode, stageW, stageH, computeFitZoom]);
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.removeEventListener('resize', handleResize);
+    }
+
+    const observer = new ResizeObserver(() => {
+      handleResize();
+    });
+    observer.observe(container);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer.disconnect();
+    };
+  }, [isFitMode, isMobile, isMobileRenderLocked, stageW, stageH, computeFitZoom]);
 
   // Render the Before canvas cleanly (full source in source mode, or exact cropped region in comparator mode)
   useEffect(() => {
@@ -291,6 +335,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     if (!sourceImage) return;
     e.preventDefault();
+    if (isMobileRenderLocked) return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -310,9 +355,44 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     }));
   };
 
-  // Pointer handlers for Pan / Split Divider / Crop Box
+  // Pointer handlers for Pan / Pinch-Zoom (Mobile) / Split Divider / Crop Box
   const handleStagePointerDown = (e: React.PointerEvent) => {
-    if (!sourceImage || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!sourceImage || isMobileRenderLocked || (e.pointerType === 'mouse' && e.button !== 0)) {
+      return;
+    }
+
+    if (isMobile && e.pointerType === 'touch') {
+      activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+
+      if (activeTouchPointersRef.current.size === 2) {
+        const container = containerRef.current;
+        if (container) {
+          const pts = Array.from(activeTouchPointersRef.current.values());
+          const dx = pts[1].x - pts[0].x;
+          const dy = pts[1].y - pts[0].y;
+          const rect = container.getBoundingClientRect();
+          const midX = (pts[0].x + pts[1].x) / 2 - rect.left - rect.width / 2;
+          const midY = (pts[0].y + pts[1].y) / 2 - rect.top - rect.height / 2;
+          pinchStateRef.current = {
+            startDist: Math.max(1, Math.hypot(dx, dy)),
+            startZoom: zoom,
+            startPanX: pan.x,
+            startPanY: pan.y,
+            startMidX: midX,
+            startMidY: midY,
+          };
+          dragStateRef.current.type = null;
+          setIsDraggingStage(false);
+        }
+        return;
+      }
+
+      if (activeTouchPointersRef.current.size > 2) {
+        return;
+      }
+    }
+
     dragStateRef.current = {
       type: 'pan',
       startClientX: e.clientX,
@@ -328,7 +408,9 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
   const handleSplitPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
-    if (!canCompare || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!canCompare || isMobileRenderLocked || (e.pointerType === 'mouse' && e.button !== 0)) {
+      return;
+    }
     dragStateRef.current = {
       type: 'split',
       startClientX: e.clientX,
@@ -359,12 +441,41 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (isMobileRenderLocked) return;
+
+    if (isMobile && e.pointerType === 'touch' && activeTouchPointersRef.current.has(e.pointerId)) {
+      activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activeTouchPointersRef.current.size === 2 && pinchStateRef.current) {
+        const container = containerRef.current;
+        if (!container) return;
+        const pts = Array.from(activeTouchPointersRef.current.values());
+        const curDist = Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const rect = container.getBoundingClientRect();
+        const curMidX = (pts[0].x + pts[1].x) / 2 - rect.left - rect.width / 2;
+        const curMidY = (pts[0].y + pts[1].y) / 2 - rect.top - rect.height / 2;
+
+        const pinch = pinchStateRef.current;
+        const nextZoom = Math.max(0.1, Math.min(8, pinch.startZoom * (curDist / pinch.startDist)));
+        const ratio = nextZoom / pinch.startZoom;
+
+        setZoom(nextZoom);
+        setIsFitMode(false);
+        setPan({
+          x: curMidX - (pinch.startMidX - pinch.startPanX) * ratio,
+          y: curMidY - (pinch.startMidY - pinch.startPanY) * ratio,
+        });
+        return;
+      }
+    }
+
     const drag = dragStateRef.current;
     if (!drag.type) return;
 
     if (drag.type === 'pan') {
       const dx = e.clientX - drag.startClientX;
       const dy = e.clientY - drag.startClientY;
+      if (isMobile) setIsFitMode(false);
       setPan({ x: drag.startPanX + dx, y: drag.startPanY + dy });
       return;
     }
@@ -390,13 +501,20 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      activeTouchPointersRef.current.delete(e.pointerId);
+      if (activeTouchPointersRef.current.size < 2) {
+        pinchStateRef.current = null;
+      }
+    }
     dragStateRef.current.type = null;
     setIsDraggingStage(false);
     setIsDraggingSplit(false);
   };
 
   const handleZoomPreset = (presetId: (typeof ZOOM_PRESETS)[number]['id']) => {
+    if (isMobileRenderLocked) return;
     if (presetId === 'fit') {
       applyFit();
       return;
@@ -408,6 +526,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   };
 
   const handleStepZoom = (direction: 'in' | 'out') => {
+    if (isMobileRenderLocked) return;
     const next = Math.max(0.1, Math.min(8, direction === 'in' ? zoom * 1.25 : zoom / 1.25));
     setZoom(next);
     setIsFitMode(false);
@@ -753,6 +872,12 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onDoubleClick={(e) => {
+          if (isMobileRenderLocked) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           if (!isRunning) setStageDragOver(true);
@@ -761,9 +886,11 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         onDrop={handleDropOnStage}
         className={`flex-1 min-h-0 relative overflow-hidden studio-stage-bg select-none ${
           sourceImage
-            ? isDraggingStage
-              ? 'cursor-grabbing touch-none'
-              : 'cursor-grab touch-none'
+            ? isMobileRenderLocked
+              ? 'cursor-default touch-none'
+              : isDraggingStage
+                ? 'cursor-grabbing touch-none'
+                : 'cursor-grab touch-none'
             : 'cursor-default'
         }`}
       >
