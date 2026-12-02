@@ -172,7 +172,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
       {/* Studio Brand Header */}
-      <div className="h-[48px] px-4 border-b border-[#26262c] flex items-center justify-between shrink-0">
+      <div className="h-[48px] px-4 border-b border-[#26262c] flex items-center justify-center shrink-0">
         <div
           aria-label="HYPR SCALE"
           className="inline-flex items-baseline gap-[8px] text-[22px] leading-none whitespace-nowrap"
