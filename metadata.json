@@ -2,5 +2,7 @@
   "name": "Nomos4x Studio",
   "description": "Client-side 4x AI Image Upscaler running 4x-nomos2-hq-atd-fp32.onnx directly in the browser via ONNX Runtime WebGPU (NCHW) and WASM.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   CloudDownload,
   Cpu,
   Crop,
@@ -166,7 +167,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
       {/* Studio Brand Header */}
-      <div className="h-[48px] px-4 border-b border-[#26262c] flex items-center justify-between shrink-0">
+      <div className="px-4 py-3 border-b border-[#26262c] flex flex-col items-start shrink-0">
         <div
           aria-label="HYPR SCALE"
           className="inline-flex items-baseline gap-[8px] text-[22px] leading-none whitespace-nowrap"
@@ -186,6 +187,14 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             <span className="text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372' }}>E</span>
           </span>
         </div>
+
+        <a
+          href="https://hyprframe.com/#top"
+          className="group mt-[9px] inline-flex items-center gap-1.5 px-[10px] py-[5px] rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[12px] font-medium leading-none text-[#a1a1aa] hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6] hover:border-[rgba(140,199,26,0.45)] focus-visible:border-[rgba(140,199,26,0.45)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a] transition-colors duration-150"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 text-[#a1a1aa] group-hover:text-[#8cc71a] group-focus-visible:text-[#8cc71a] transition-colors duration-150 shrink-0" />
+          <span>Back to Web</span>
+        </a>
       </div>
 
       {/* Scrollable Studio Control Rail */}
