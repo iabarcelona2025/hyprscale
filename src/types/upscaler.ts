@@ -56,6 +56,7 @@ export interface InferenceTelemetry {
   completedTiles: number;
   totalTiles: number;
   progressPct: number;
+  tileProgressPct: number;
   elapsedMs: number;
   avgMsPerTile: number;
   etaMs: number;

@@ -1054,13 +1054,14 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           >
             {(() => {
               const hudPct = Math.max(0, Math.min(100, telemetry.progressPct));
+              const tilePct = Math.max(0, Math.min(100, telemetry.tileProgressPct));
               const barWidthPct = hudPct > 0 ? hudPct : 2.5;
               const primaryLabel =
                 statusText ??
                 `Upscaling tile ${Math.min(
                   telemetry.totalTiles || 1,
                   telemetry.completedTiles + 1
-                )} / ${telemetry.totalTiles || 1} (${hudPct}%)...`;
+                )} / ${telemetry.totalTiles || 1} (${tilePct}%)...`;
 
               return (
                 <>

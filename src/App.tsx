@@ -57,6 +57,7 @@ const EMPTY_TELEMETRY: InferenceTelemetry = {
   completedTiles: 0,
   totalTiles: 0,
   progressPct: 0,
+  tileProgressPct: 0,
   elapsedMs: 0,
   avgMsPerTile: 0,
   etaMs: 0,
@@ -596,6 +597,7 @@ export default function App() {
       completedTiles: 0,
       totalTiles: totalCount,
       progressPct: 0,
+      tileProgressPct: 0,
       elapsedMs: 0,
       avgMsPerTile: 0,
       etaMs: 0,
@@ -661,6 +663,7 @@ export default function App() {
             completedTiles: 0,
             totalTiles: plan.length,
             progressPct: 0,
+            tileProgressPct: 0,
           }));
         },
         onTileStart: (activeTile) => {
@@ -670,24 +673,27 @@ export default function App() {
               t.index === activeTile.index ? { ...t, status: 'active' } : t
             )
           );
-          const tileStartPct = totalCount > 0 ? Math.round((activeTile.index / totalCount) * 100) : 0;
-          setStatusText(
-            `Preparing tile ${activeTile.index + 1} / ${totalCount} (${tileStartPct}%)...`
-          );
+          const baseTotalPercent =
+            totalCount > 0 ? Math.min(99, Math.round((activeTile.index / totalCount) * 100)) : 0;
+          setTelemetry((prev) => ({
+            ...prev,
+            progressPct: Math.max(prev.progressPct, baseTotalPercent),
+            tileProgressPct: 0,
+          }));
+          setStatusText(`Preparing tile ${activeTile.index + 1} / ${totalCount} (0%)...`);
         },
         onTileInferenceStart: (activeTile) => {
           stopIntraTileTimer();
           if (controller.signal.aborted) return;
 
           const tileStartMs = performance.now();
-          const tileStartPct = totalCount > 0 ? (activeTile.index / totalCount) * 100 : 0;
-          const tileEndPct = totalCount > 0 ? ((activeTile.index + 1) / totalCount) * 100 : 100;
           const expectedTileMs = estimateExpectedTileMs(activeTile);
-          const initialPct = Math.min(99, Math.round(tileStartPct));
 
-          setStatusText(
-            `Upscaling tile ${activeTile.index + 1} / ${totalCount} (${initialPct}%)...`
-          );
+          setTelemetry((prev) => ({
+            ...prev,
+            tileProgressPct: 0,
+          }));
+          setStatusText(`Upscaling tile ${activeTile.index + 1} / ${totalCount} (0%)...`);
 
           intraTileTimerRef.current = window.setInterval(() => {
             if (controller.signal.aborted) {
@@ -695,17 +701,23 @@ export default function App() {
               return;
             }
             const tileElapsedMs = performance.now() - tileStartMs;
-            const p = Math.min(0.94, 1 - Math.exp(-tileElapsedMs / (expectedTileMs * 0.55)));
-            const interpolatedPct = Math.min(
-              99,
-              Math.round(tileStartPct + p * (tileEndPct - tileStartPct))
+            const intraTileProgress = Math.min(
+              0.95,
+              1 - Math.exp(-tileElapsedMs / (expectedTileMs * 0.55))
             );
+            const tilePercent = Math.round(intraTileProgress * 100);
+            const totalPercent =
+              totalCount > 0
+                ? Math.min(99, Math.round(((activeTile.index + intraTileProgress) / totalCount) * 100))
+                : 0;
+
             setTelemetry((prev) => ({
               ...prev,
-              progressPct: Math.max(prev.progressPct, interpolatedPct),
+              progressPct: Math.max(prev.progressPct, totalPercent),
+              tileProgressPct: tilePercent,
             }));
             setStatusText(
-              `Upscaling tile ${activeTile.index + 1} / ${totalCount} (${interpolatedPct}%)...`
+              `Upscaling tile ${activeTile.index + 1} / ${totalCount} (${tilePercent}%)...`
             );
           }, 100);
         },
@@ -723,7 +735,8 @@ export default function App() {
           const avgMs =
             tileDurations.reduce((sum, d) => sum + d, 0) / tileDurations.length;
           const remaining = Math.max(0, total - completedCount);
-          const exactPct = total > 0 ? Math.min(100, Math.round((completedCount / total) * 100)) : 100;
+          const totalPercent =
+            total > 0 ? Math.min(100, Math.round((completedCount / total) * 100)) : 100;
 
           setHasOutput(true);
           setOutputVersion((v) => v + 1);
@@ -734,13 +747,14 @@ export default function App() {
           );
           setStatusText(
             completedCount < total
-              ? `Preparing tile ${completedCount + 1} / ${total} (${exactPct}%)...`
+              ? `Upscaling tile ${completedCount} / ${total} (100%)...`
               : null
           );
           setTelemetry({
             completedTiles: completedCount,
             totalTiles: total,
-            progressPct: exactPct,
+            progressPct: totalPercent,
+            tileProgressPct: 100,
             elapsedMs: performance.now() - runStartMs,
             avgMsPerTile: avgMs,
             etaMs: remaining * avgMs,
@@ -758,6 +772,7 @@ export default function App() {
             ? Math.min(100, Math.round((result.completedTiles / result.totalTiles) * 100))
             : 0
           : 100,
+        tileProgressPct: result.cancelled ? 0 : 100,
         elapsedMs: performance.now() - runStartMs,
         etaMs: 0,
       }));
