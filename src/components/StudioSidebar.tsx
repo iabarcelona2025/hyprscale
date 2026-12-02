@@ -76,6 +76,7 @@ interface StudioSidebarProps {
   onStartUpscale: () => void;
   onCancelUpscale: () => void;
   isCancelling: boolean;
+  isFullUpscaleCompleted: boolean;
   onDismissError: () => void;
   onQuickRecoverTile128: () => void;
 
@@ -127,6 +128,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   onStartUpscale,
   onCancelUpscale,
   isCancelling,
+  isFullUpscaleCompleted,
   onDismissError,
   onQuickRecoverTile128,
   exportFormat,
@@ -152,7 +154,8 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
       sourceImage &&
       !isModelLoading &&
       !isDownloading &&
-      !isRunning
+      !isRunning &&
+      !isFullUpscaleCompleted
   );
 
   const downloadPct =
@@ -572,7 +575,11 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 type="button"
                 disabled={!canStart}
                 onClick={onStartUpscale}
-                className="flex-1 h-10 px-4 rounded-[4px] bg-[#8cc71a] hover:bg-[#9bd625] active:bg-[#7cb216] text-[#0d0d0f] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors duration-150 whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8cc71a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#16161a]"
+                className={`flex-1 h-10 px-4 rounded-[4px] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors duration-150 whitespace-nowrap focus-visible:outline-none ${
+                  isFullUpscaleCompleted
+                    ? 'bg-[#26262c] border border-[#32323c] text-[#7c7c88] cursor-not-allowed'
+                    : 'bg-[#8cc71a] hover:bg-[#9bd625] active:bg-[#7cb216] text-[#0d0d0f] disabled:opacity-35 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-[#8cc71a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#16161a]'
+                }`}
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                 {cropMode ? 'Upscale Crop 4×' : 'Upscale 4×'}

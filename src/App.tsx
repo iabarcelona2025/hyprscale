@@ -1243,6 +1243,9 @@ export default function App() {
     !isSessionReady &&
     !engineError &&
     webGpuSupported !== false;
+  const isFullUpscaleCompleted = Boolean(
+    phase === 'completed' && hasOutput && !outputWasCropped && !cropMode
+  );
   const canStartUpscale = Boolean(
     webGpuSupported !== false &&
       modelMeta &&
@@ -1250,7 +1253,8 @@ export default function App() {
       sourceImage &&
       !isModelLoading &&
       !isDownloading &&
-      !isRunning
+      !isRunning &&
+      !isFullUpscaleCompleted
   );
 
   const openMobileDrawer = useCallback((mode: Exclude<MobileDrawerMode, null>) => {
@@ -1485,7 +1489,11 @@ export default function App() {
                 data-tour="upscale-action"
                 disabled={!canStartUpscale}
                 onClick={handleStartUpscale}
-                className="flex-1 h-11 px-4 rounded-[4px] bg-[#8cc71a] active:bg-[#7cb216] text-[#0d0d0f] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed"
+                className={`flex-1 h-11 px-4 rounded-[4px] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                  isFullUpscaleCompleted
+                    ? 'bg-[#26262c] border border-[#32323c] text-[#7c7c88] cursor-not-allowed'
+                    : 'bg-[#8cc71a] active:bg-[#7cb216] text-[#0d0d0f] disabled:opacity-35 disabled:cursor-not-allowed'
+                }`}
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                 <span>{cropMode ? 'Upscale Crop 4×' : 'Upscale 4×'}</span>
@@ -1644,6 +1652,7 @@ export default function App() {
         onStartUpscale={handleStartUpscale}
         onCancelUpscale={handleCancelUpscale}
         isCancelling={isCancelling}
+        isFullUpscaleCompleted={isFullUpscaleCompleted}
         onDismissError={() => setEngineError(null)}
         onQuickRecoverTile128={handleQuickRecoverTile128}
         exportFormat={exportFormat}
