@@ -287,6 +287,42 @@ input[type="range"].studio-slider::-moz-range-thumb {
   animation: ccwSpinOnce 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes scaleLetterFirst {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scaleLetterEmerge {
+  0% {
+    opacity: 0;
+    transform: translateX(-0.55em) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.scale-letter-first {
+  animation: scaleLetterFirst 420ms ease-in-out 120ms both;
+  will-change: transform, opacity;
+}
+
+.scale-letter-emerge {
+  animation-name: scaleLetterEmerge;
+  animation-duration: 460ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+  transform-origin: left bottom;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -294,5 +330,10 @@ input[type="range"].studio-slider::-moz-range-thumb {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .scale-letter-first,
+  .scale-letter-emerge {
+    animation-delay: 0ms !important;
   }
 }

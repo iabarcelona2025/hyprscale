@@ -188,12 +188,12 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             <span className="leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a]">
               HYPR
             </span>
-            <span className="inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8]">
-              <span className="text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
-              <span className="text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318' }}>C</span>
-              <span className="text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336' }}>A</span>
-              <span className="text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354' }}>L</span>
-              <span className="text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372' }}>E</span>
+            <span className="isolate inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8]">
+              <span className="relative inline-block z-[5] scale-letter-first text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
+              <span className="relative inline-block z-[4] scale-letter-emerge text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318', animationDelay: '240ms' }}>C</span>
+              <span className="relative inline-block z-[3] scale-letter-emerge text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336', animationDelay: '340ms' }}>A</span>
+              <span className="relative inline-block z-[2] scale-letter-emerge text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354', animationDelay: '440ms' }}>L</span>
+              <span className="relative inline-block z-[1] scale-letter-emerge text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372', animationDelay: '540ms' }}>E</span>
             </span>
           </div>
 
@@ -202,13 +202,13 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           </span>
           <span
             aria-hidden="true"
-            className="relative z-10 inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8] studio-brand-shadow-scale"
+            className="relative z-10 isolate inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8] studio-brand-shadow-scale"
           >
-            <span className="text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
-            <span className="text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318' }}>C</span>
-            <span className="text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336' }}>A</span>
-            <span className="text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354' }}>L</span>
-            <span className="text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372' }}>E</span>
+            <span className="relative inline-block z-[5] scale-letter-first text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
+            <span className="relative inline-block z-[4] scale-letter-emerge text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318', animationDelay: '240ms' }}>C</span>
+            <span className="relative inline-block z-[3] scale-letter-emerge text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336', animationDelay: '340ms' }}>A</span>
+            <span className="relative inline-block z-[2] scale-letter-emerge text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354', animationDelay: '440ms' }}>L</span>
+            <span className="relative inline-block z-[1] scale-letter-emerge text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372', animationDelay: '540ms' }}>E</span>
           </span>
         </div>
       </div>
