@@ -130,7 +130,7 @@ export default function App() {
 
   // Export state
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
-  const [exportQuality, setExportQuality] = useState<number>(0.92);
+  const [exportQuality, setExportQuality] = useState<number>(1);
   const [isExporting, setIsExporting] = useState(false);
 
   const stopElapsedTimer = useCallback(() => {

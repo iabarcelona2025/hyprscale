@@ -73,6 +73,38 @@
   background-repeat: repeat;
 }
 
+.studio-brand-shadow-hypr {
+  text-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.92),
+    0 5px 12px rgba(0, 0, 0, 0.78),
+    0 0 14px rgba(140, 199, 26, 0.22);
+}
+
+.studio-brand-shadow-scale {
+  text-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.92),
+    0 5px 12px rgba(0, 0, 0, 0.78),
+    0 0 10px rgba(212, 212, 216, 0.14);
+}
+
+.studio-brand-reflection {
+  transform-origin: bottom center;
+  transform: translateY(1px) scaleY(-0.56);
+  filter: blur(0.65px) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+  -webkit-mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.36) 0%,
+    rgba(0, 0, 0, 0.14) 42%,
+    transparent 76%
+  );
+  mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.36) 0%,
+    rgba(0, 0, 0, 0.14) 42%,
+    transparent 76%
+  );
+}
+
 /* Crisp studio range input */
 input[type="range"].studio-slider {
   -webkit-appearance: none;

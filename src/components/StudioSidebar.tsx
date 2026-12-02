@@ -172,18 +172,35 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
       {/* Studio Brand Header */}
-      <div className="h-[48px] px-4 border-b border-[#26262c] studio-brand-mosaic flex items-center justify-center shrink-0">
+      <div className="h-[48px] px-4 border-b border-[#26262c] studio-brand-mosaic flex items-center justify-center shrink-0 overflow-hidden">
         <div
           aria-label="HYPR SCALE"
-          className="inline-flex items-baseline gap-[8px] text-[22px] leading-none whitespace-nowrap"
+          className="relative inline-flex items-baseline gap-[8px] text-[22px] leading-none whitespace-nowrap"
           style={{ fontFamily: "'Montserrat', sans-serif" }}
         >
-          <span className="leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a]">
+          {/* Subtle reflected shadow cast onto the mosaic tiles below */}
+          <div
+            aria-hidden="true"
+            className="studio-brand-reflection pointer-events-none select-none absolute bottom-0 left-0 inline-flex items-baseline gap-[8px] leading-none whitespace-nowrap"
+          >
+            <span className="leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a]">
+              HYPR
+            </span>
+            <span className="inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8]">
+              <span className="text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
+              <span className="text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318' }}>C</span>
+              <span className="text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336' }}>A</span>
+              <span className="text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354' }}>L</span>
+              <span className="text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372' }}>E</span>
+            </span>
+          </div>
+
+          <span className="relative z-10 leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a] studio-brand-shadow-hypr">
             HYPR
           </span>
           <span
             aria-hidden="true"
-            className="inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8]"
+            className="relative z-10 inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8] studio-brand-shadow-scale"
           >
             <span className="text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
             <span className="text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318' }}>C</span>
