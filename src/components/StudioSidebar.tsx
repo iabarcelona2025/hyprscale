@@ -409,7 +409,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           </div>
 
           {/* Tile Size */}
-          <div className="space-y-1.5">
+          <div data-tour="tile-size" className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] text-[#8e8e98]">
               <span className="inline-flex items-center gap-[6px]">
                 <Layers className="w-3 h-3 shrink-0" />
@@ -474,7 +474,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           </div>
 
           {/* Quick-Test Crop */}
-          <div className="space-y-2 pt-0.5">
+          <div data-tour="quick-crop" className="space-y-2 pt-0.5">
             <div className="flex items-center justify-between">
               <label className="inline-flex items-center gap-2 cursor-pointer text-[12px] text-[#e4e4ea]">
                 <input
@@ -538,7 +538,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
 
         {/* 4. Action & Live Telemetry */}
         <section className="p-4 space-y-3">
-          <div className="flex items-center gap-2">
+          <div data-tour="upscale-action" className="flex items-center gap-2">
             {!isRunning ? (
               <button
                 type="button"
@@ -655,7 +655,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         </section>
 
         {/* 5. Export Controls */}
-        <section className="p-4 space-y-3">
+        <section data-tour="export" className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">Export</h2>
             {hasOutput && (

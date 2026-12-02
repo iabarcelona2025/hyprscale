@@ -149,6 +149,118 @@ input[type="range"].studio-slider::-moz-range-thumb {
   animation: studio-indeterminate-slide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* Onboarding tour animations */
+@keyframes tourArrowPulse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(var(--tour-nudge-x, 0px), var(--tour-nudge-y, 0px), 0);
+    opacity: 1;
+  }
+}
+
+@keyframes tourSpotlightPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 9999px rgba(8, 8, 10, 0.72),
+      0 0 0 1px rgba(140, 199, 26, 0.55),
+      0 0 18px rgba(140, 199, 26, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 0 0 9999px rgba(8, 8, 10, 0.72),
+      0 0 0 2px rgba(140, 199, 26, 0.92),
+      0 0 28px rgba(140, 199, 26, 0.45);
+  }
+}
+
+@keyframes tourCardEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tourSplitSweep {
+  0%,
+  100% {
+    left: 24%;
+  }
+  50% {
+    left: 76%;
+  }
+}
+
+@keyframes tourSplitClip {
+  0%,
+  100% {
+    clip-path: inset(0 0 0 24%);
+  }
+  50% {
+    clip-path: inset(0 0 0 76%);
+  }
+}
+
+@keyframes tourBeforeBadgeSync {
+  0%,
+  100% {
+    color: #9ea1ae;
+    border-color: rgba(69, 72, 84, 0.85);
+  }
+  50% {
+    color: #8cc71a;
+    border-color: rgba(140, 199, 26, 0.65);
+  }
+}
+
+@keyframes tourAfterBadgeSync {
+  0%,
+  100% {
+    color: #8cc71a;
+    border-color: rgba(140, 199, 26, 0.65);
+  }
+  50% {
+    color: #9ea1ae;
+    border-color: rgba(69, 72, 84, 0.85);
+  }
+}
+
+.tour-arrow-pulse {
+  animation: tourArrowPulse 1.35s ease-in-out infinite;
+}
+
+.tour-spotlight-ring {
+  animation: tourSpotlightPulse 2.1s ease-in-out infinite;
+}
+
+.tour-card-enter {
+  animation: tourCardEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tour-split-line {
+  animation: tourSplitSweep 3.4s ease-in-out infinite;
+}
+
+.tour-split-after {
+  animation: tourSplitClip 3.4s ease-in-out infinite;
+}
+
+.tour-before-badge {
+  animation: tourBeforeBadgeSync 3.4s ease-in-out infinite;
+}
+
+.tour-after-badge {
+  animation: tourAfterBadgeSync 3.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

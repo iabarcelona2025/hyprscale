@@ -519,6 +519,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  data-tour="upload-fallback"
                   disabled={isRunning || isLoadingImage}
                   onClick={() => stageFileInputRef.current?.click()}
                   className="h-7 px-2.5 rounded-[4px] bg-[#1f1f26] border border-[#32323a] hover:border-[#8cc71a] text-[#e4e4e7] text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
@@ -622,6 +623,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              data-tour="upload-fallback"
               disabled={isRunning || isLoadingImage}
               onClick={() => stageFileInputRef.current?.click()}
               className="h-7 px-2.5 rounded-[4px] bg-[#1f1f26] border border-[#32323a] active:border-[#8cc71a] text-[#e4e4e7] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40"
@@ -694,6 +696,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
                 {/* Touch-Friendly Highlighted Dropzone Card */}
                 <div
+                  data-tour="upload"
                   role="button"
                   tabIndex={0}
                   aria-label="Select image from device"
@@ -791,6 +794,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
               {/* Clickable Dropzone & Explicit Upload Button */}
               <div
+                data-tour="upload"
                 role="button"
                 tabIndex={0}
                 aria-label="Upload image from PC"

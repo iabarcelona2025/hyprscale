@@ -12,6 +12,7 @@ import {
 import { StudioSidebar } from './components/StudioSidebar';
 import { ViewportStage } from './components/ViewportStage';
 import { MobileBottomSheet, type MobileSheetSection } from './components/MobileBottomSheet';
+import { OnboardingTour } from './components/OnboardingTour';
 import { isInitialMobileViewport, useIsMobile } from './hooks/useIsMobile';
 import {
   clearModelCache,
@@ -1053,6 +1054,7 @@ export default function App() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              data-tour="mobile-settings"
               onClick={() => openMobileSheet('top')}
               aria-label="Open settings and model status"
               className="h-11 px-3 rounded-[4px] bg-[#1c1c22] active:bg-[#26262e] border border-[#2c2c35] text-[#e4e4ea] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
@@ -1064,6 +1066,7 @@ export default function App() {
             {!isRunning ? (
               <button
                 type="button"
+                data-tour="upscale-action"
                 disabled={!canStartUpscale}
                 onClick={handleStartUpscale}
                 className="flex-1 h-11 px-4 rounded-[4px] bg-[#8cc71a] active:bg-[#7cb216] text-[#0d0d0f] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed"
@@ -1074,6 +1077,7 @@ export default function App() {
             ) : (
               <button
                 type="button"
+                data-tour="upscale-action"
                 onClick={handleCancelUpscale}
                 className="flex-1 h-11 px-4 rounded-[4px] bg-[#e5484d]/15 active:bg-[#e5484d]/25 border border-[#e5484d]/50 text-[#ff8a8e] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
               >
@@ -1084,6 +1088,7 @@ export default function App() {
 
             <button
               type="button"
+              data-tour="export"
               disabled={!hasOutput || isRunning || isExporting}
               onClick={() => openMobileSheet('export')}
               aria-label="Open export options"
@@ -1139,6 +1144,12 @@ export default function App() {
           onChangeExportFormat={setExportFormat}
           onChangeExportQuality={setExportQuality}
           onExportImage={handleExportImage}
+        />
+
+        <OnboardingTour
+          isSessionReady={isSessionReady}
+          hasError={Boolean(engineError) || webGpuSupported === false}
+          isMobile
         />
       </div>
     );
@@ -1274,6 +1285,12 @@ export default function App() {
           );
         })()}
       </div>
+
+      <OnboardingTour
+        isSessionReady={isSessionReady}
+        hasError={Boolean(engineError) || webGpuSupported === false}
+        isMobile={false}
+      />
     </div>
   );
 }
