@@ -100,6 +100,21 @@ input[type="range"].studio-slider::-moz-range-thumb {
   cursor: pointer;
 }
 
+@keyframes studio-indeterminate-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.studio-indeterminate-bar {
+  width: 40%;
+  background: linear-gradient(90deg, transparent 0%, #8cc71a 50%, transparent 100%);
+  animation: studio-indeterminate-slide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -134,6 +134,11 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
 }) => {
   const isRunning = phase === 'running';
   const isDownloading = downloadState.active;
+  const isModelPreparing =
+    (isDownloading || isHydratingCache || isModelLoading) &&
+    !isSessionReady &&
+    !engineError &&
+    webGpuSupported !== false;
   const canStart = Boolean(
     webGpuSupported !== false &&
       modelMeta &&
@@ -365,6 +370,14 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           )}
         </section>
 
+        {/* Desaturated & Dimmed Controls While Model Is Preparing */}
+        <div
+          className={`divide-y divide-[#26262c] transition-[filter,opacity] duration-300 ease-in-out ${
+            isModelPreparing
+              ? 'grayscale opacity-45 pointer-events-none'
+              : 'grayscale-0 opacity-100'
+          }`}
+        >
         {/* 2. Inference Settings */}
         <section className="p-4 space-y-3.5">
           <div className="flex items-center justify-between">
@@ -698,6 +711,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             </p>
           )}
         </section>
+        </div>
       </div>
     </aside>
   );

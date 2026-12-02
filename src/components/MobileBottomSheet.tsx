@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -134,6 +134,27 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const exportSectionRef = useRef<HTMLElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  const headerDragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startY: number;
+    lastY: number;
+    lastTime: number;
+    velocityY: number;
+  }>({
+    active: false,
+    pointerId: null,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocityY: 0,
+  });
 
   const isRunning = phase === 'running';
   const isDownloading = downloadState.active;
@@ -158,6 +179,49 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     ? `${sourceImage.stem}${cropMode ? '_crop' : ''}.${exportExt}`
     : `output.${exportExt}`;
 
+  const finishDrag = useCallback(
+    (finalOffset: number, velocityY: number) => {
+      setIsDragging(false);
+      const shouldClose = finalOffset > 90 || (finalOffset > 28 && velocityY > 0.55);
+      if (shouldClose) {
+        setIsClosing(true);
+        if (closeTimerRef.current !== null) {
+          window.clearTimeout(closeTimerRef.current);
+        }
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          setDragOffset(0);
+          setIsClosing(false);
+          onClose();
+        }, 220);
+      } else {
+        setDragOffset(0);
+      }
+    },
+    [onClose]
+  );
+
+  // Reset drag state whenever the drawer opens or closes
+  useEffect(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setDragOffset(0);
+    setIsDragging(false);
+    setIsClosing(false);
+    headerDragRef.current.active = false;
+    headerDragRef.current.pointerId = null;
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -179,7 +243,161 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [open, targetSection]);
 
+  // Allow pulling downward from the scrollable body ONLY when scrollTop === 0
+  useEffect(() => {
+    if (!open) return;
+    const scrollEl = scrollContainerRef.current;
+    if (!scrollEl) return;
+
+    let tracking = false;
+    let engaged = false;
+    let startX = 0;
+    let startY = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocityY = 0;
+    let currentOffset = 0;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || scrollEl.scrollTop > 0) {
+        tracking = false;
+        engaged = false;
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('input[type="range"]')) {
+        tracking = false;
+        engaged = false;
+        return;
+      }
+      const touch = e.touches[0];
+      tracking = true;
+      engaged = false;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      lastY = touch.clientY;
+      lastTime = performance.now();
+      velocityY = 0;
+      currentOffset = 0;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const now = performance.now();
+
+      if (!engaged) {
+        if (scrollEl.scrollTop > 0) {
+          tracking = false;
+          return;
+        }
+        const dx = Math.abs(touch.clientX - startX);
+        const dy = touch.clientY - startY;
+
+        // Scrolling down into drawer content or dragging horizontally -> let native scroll run
+        if (dy < -4 || dx > Math.abs(dy) * 1.2) {
+          tracking = false;
+          return;
+        }
+
+        if (dy > 6) {
+          engaged = true;
+          startY = touch.clientY;
+          lastY = touch.clientY;
+          lastTime = now;
+          setIsDragging(true);
+        } else {
+          return;
+        }
+      }
+
+      // Actively pulling drawer downward from top -> block native overscroll / pull-to-refresh
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+
+      const dt = Math.max(1, now - lastTime);
+      velocityY = (touch.clientY - lastY) / dt;
+      lastY = touch.clientY;
+      lastTime = now;
+
+      currentOffset = Math.max(0, touch.clientY - startY);
+      setDragOffset(currentOffset);
+    };
+
+    const handleTouchEnd = () => {
+      if (!tracking) return;
+      const wasEngaged = engaged;
+      tracking = false;
+      engaged = false;
+      if (wasEngaged) {
+        finishDrag(currentOffset, velocityY);
+      }
+    };
+
+    scrollEl.addEventListener('touchstart', handleTouchStart, { passive: true });
+    scrollEl.addEventListener('touchmove', handleTouchMove, { passive: false });
+    scrollEl.addEventListener('touchend', handleTouchEnd, { passive: true });
+    scrollEl.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+    return () => {
+      scrollEl.removeEventListener('touchstart', handleTouchStart);
+      scrollEl.removeEventListener('touchmove', handleTouchMove);
+      scrollEl.removeEventListener('touchend', handleTouchEnd);
+      scrollEl.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, [open, finishDrag]);
+
+  const handleHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target && target.closest('button')) return;
+
+    const now = performance.now();
+    headerDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      lastY: e.clientY,
+      lastTime: now,
+      velocityY: 0,
+    };
+    setIsDragging(true);
+    setDragOffset(0);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleHeaderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = headerDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastTime);
+    drag.velocityY = (e.clientY - drag.lastY) / dt;
+    drag.lastY = e.clientY;
+    drag.lastTime = now;
+
+    const nextOffset = Math.max(0, e.clientY - drag.startY);
+    setDragOffset(nextOffset);
+  };
+
+  const handleHeaderPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = headerDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+    drag.active = false;
+    drag.pointerId = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const finalOffset = Math.max(0, e.clientY - drag.startY);
+    finishDrag(finalOffset, drag.velocityY);
+  };
+
   if (!open) return null;
+
+  const backdropOpacity = isClosing ? 0 : Math.max(0.18, 1 - dragOffset / 340);
 
   return (
     <div
@@ -191,14 +409,37 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
       {/* Dimmed Backdrop Overlay */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-black/65 backdrop-blur-sm transition-opacity duration-200"
+        style={{
+          opacity: backdropOpacity,
+          transition: isDragging ? 'none' : 'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="absolute inset-0 bg-black/65 backdrop-blur-sm"
       />
 
       {/* Slide-Up Sheet Container */}
-      <div className="relative z-10 w-full max-h-[82dvh] bg-[#16161a] border-t border-[#2c2c35] rounded-t-[16px] shadow-[0_-16px_48px_rgba(0,0,0,0.75)] flex flex-col pb-[env(safe-area-inset-bottom)] overflow-hidden select-none">
-        {/* Top Grab Handle & Header */}
-        <div className="shrink-0 pt-2.5 pb-2 px-4 border-b border-[#26262c]">
-          <div className="w-9 h-1 rounded-full bg-[#35353f] mx-auto mb-2.5" aria-hidden="true" />
+      <div
+        style={{
+          transform: isClosing ? 'translateY(100%)' : `translateY(${dragOffset}px)`,
+          transition: isDragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+        className="relative z-10 w-full max-h-[82dvh] bg-[#16161a] border-t border-[#2c2c35] rounded-t-[16px] shadow-[0_-16px_48px_rgba(0,0,0,0.75)] flex flex-col pb-[env(safe-area-inset-bottom)] overflow-hidden select-none will-change-transform"
+      >
+        {/* Interactive Top Grab Handle & Header (touch-action: none prevents pull-to-refresh) */}
+        <div
+          onPointerDown={handleHeaderPointerDown}
+          onPointerMove={handleHeaderPointerMove}
+          onPointerUp={handleHeaderPointerUp}
+          onPointerCancel={handleHeaderPointerUp}
+          className="shrink-0 px-4 pb-2.5 border-b border-[#26262c] touch-none cursor-grab active:cursor-grabbing"
+        >
+          <div className="py-3 flex items-center justify-center">
+            <div
+              aria-hidden="true"
+              className={`w-[40px] h-[4px] rounded-full transition-colors duration-150 ${
+                isDragging ? 'bg-[#71717a]' : 'bg-[#3f3f46]'
+              }`}
+            />
+          </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-[13px] font-semibold text-[#f4f4f6] tracking-wide">
               {targetSection === 'export' ? 'Export & Settings' : 'Studio Settings'}

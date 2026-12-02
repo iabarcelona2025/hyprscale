@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Download,
+  Loader2,
   Play,
   SlidersHorizontal,
   Square,
@@ -703,6 +704,11 @@ export default function App() {
 
   const isRunning = phase === 'running';
   const isDownloading = downloadState.active;
+  const isModelPreparing =
+    (isDownloading || isHydratingCache || isModelLoading) &&
+    !isSessionReady &&
+    !engineError &&
+    webGpuSupported !== false;
   const canStartUpscale = Boolean(
     webGpuSupported !== false &&
       modelMeta &&
@@ -810,34 +816,115 @@ export default function App() {
         )}
 
         {/* Primary Main Stage */}
-        <div className="flex-1 min-h-0 flex flex-col">
-          <ViewportStage
-            isMobile
-            sourceImage={sourceImage}
-            isLoadingImage={isLoadingImage}
-            outputCanvasRef={outputCanvasRef}
-            outputVersion={outputVersion}
-            hasOutput={hasOutput}
-            hasModel={Boolean(modelMeta && isSessionReady)}
-            phase={phase}
-            tiles={tiles}
-            telemetry={telemetry}
-            statusText={statusText}
-            cropMode={cropMode}
-            cropRegion={cropRegion}
-            outputRegion={outputRegion}
-            editingCrop={editingCrop}
-            onChangeCropOrigin={handleChangeCropOrigin}
-            onSetEditingCrop={setEditingCrop}
-            onCancelUpscale={handleCancelUpscale}
-            onDropFile={handleSelectImageFile}
-            onClearImage={handleClearImage}
-            onSelectSample={handleSelectSample}
-          />
+        <div className="flex-1 min-h-0 flex flex-col relative">
+          {/* Mobile Floating Model Loading Banner (< 768px only) */}
+          {(() => {
+            const showMobileLoadingBanner =
+              (isDownloading || isHydratingCache || isModelLoading) && !isSessionReady;
+            const mobileDownloadPct =
+              isDownloading && downloadState.totalBytes && downloadState.totalBytes > 0
+                ? Math.min(
+                    100,
+                    Math.round((downloadState.downloadedBytes / downloadState.totalBytes) * 100)
+                  )
+                : null;
+            const bannerText = isDownloading
+              ? 'Loading AI model...'
+              : 'Initializing AI engine...';
+
+            return (
+              <div
+                role="status"
+                aria-live="polite"
+                aria-hidden={!showMobileLoadingBanner}
+                className={`absolute top-0 inset-x-0 z-40 pointer-events-none transition-[opacity,transform] duration-250 ease-out ${
+                  showMobileLoadingBanner
+                    ? 'opacity-100 translate-y-0'
+                    : 'opacity-0 -translate-y-2'
+                }`}
+              >
+                <div className="mx-3 mt-2 rounded-[10px] border border-[rgba(140,199,26,0.35)] bg-[rgba(22,22,27,0.94)] backdrop-blur-[10px] shadow-[0_12px_32px_rgba(0,0,0,0.6)] overflow-hidden">
+                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Loader2
+                        className="w-4 h-4 text-[#8cc71a] animate-spin shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[12.5px] font-medium text-[#f4f4f6] truncate">
+                        {bannerText}
+                      </span>
+                    </div>
+
+                    {mobileDownloadPct !== null ? (
+                      <span className="text-[12px] font-mono font-semibold tabular-nums text-[#8cc71a] shrink-0">
+                        {mobileDownloadPct}%
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-mono text-[#8cc71a]/80 animate-pulse shrink-0">
+                        Wait
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Bottom Edge Lime Progress Bar */}
+                  <div className="w-full h-[2.5px] bg-[#26262c]/80 overflow-hidden">
+                    {mobileDownloadPct !== null ? (
+                      <div
+                        className="h-full w-full bg-[#8cc71a] origin-left transition-transform duration-200 ease-out"
+                        style={{
+                          transform: `scaleX(${Math.max(0.03, mobileDownloadPct / 100)})`,
+                        }}
+                      />
+                    ) : (
+                      <div className="h-full studio-indeterminate-bar" />
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div
+            className={`flex-1 min-h-0 flex flex-col transition-[filter,opacity] duration-300 ease-in-out ${
+              isModelPreparing
+                ? 'grayscale opacity-45 pointer-events-none'
+                : 'grayscale-0 opacity-100'
+            }`}
+          >
+            <ViewportStage
+              isMobile
+              sourceImage={sourceImage}
+              isLoadingImage={isLoadingImage}
+              outputCanvasRef={outputCanvasRef}
+              outputVersion={outputVersion}
+              hasOutput={hasOutput}
+              hasModel={Boolean(modelMeta && isSessionReady)}
+              phase={phase}
+              tiles={tiles}
+              telemetry={telemetry}
+              statusText={statusText}
+              cropMode={cropMode}
+              cropRegion={cropRegion}
+              outputRegion={outputRegion}
+              editingCrop={editingCrop}
+              onChangeCropOrigin={handleChangeCropOrigin}
+              onSetEditingCrop={setEditingCrop}
+              onCancelUpscale={handleCancelUpscale}
+              onDropFile={handleSelectImageFile}
+              onClearImage={handleClearImage}
+              onSelectSample={handleSelectSample}
+            />
+          </div>
         </div>
 
         {/* Sticky Bottom Action Bar */}
-        <div className="shrink-0 bg-[#131317] border-t border-[#24242b] px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] select-none">
+        <div
+          className={`shrink-0 bg-[#131317] border-t border-[#24242b] px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] select-none transition-[filter,opacity] duration-300 ease-in-out ${
+            isModelPreparing
+              ? 'grayscale opacity-45 pointer-events-none'
+              : 'grayscale-0 opacity-100'
+          }`}
+        >
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -978,28 +1065,36 @@ export default function App() {
         onExportImage={handleExportImage}
       />
 
-      <ViewportStage
-        sourceImage={sourceImage}
-        isLoadingImage={isLoadingImage}
-        outputCanvasRef={outputCanvasRef}
-        outputVersion={outputVersion}
-        hasOutput={hasOutput}
-        hasModel={Boolean(modelMeta && isSessionReady)}
-        phase={phase}
-        tiles={tiles}
-        telemetry={telemetry}
-        statusText={statusText}
-        cropMode={cropMode}
-        cropRegion={cropRegion}
-        outputRegion={outputRegion}
-        editingCrop={editingCrop}
-        onChangeCropOrigin={handleChangeCropOrigin}
-        onSetEditingCrop={setEditingCrop}
-        onCancelUpscale={handleCancelUpscale}
-        onDropFile={handleSelectImageFile}
-        onClearImage={handleClearImage}
-        onSelectSample={handleSelectSample}
-      />
+      <div
+        className={`flex-1 min-w-0 h-full flex transition-[filter,opacity] duration-300 ease-in-out ${
+          isModelPreparing
+            ? 'grayscale opacity-45 pointer-events-none'
+            : 'grayscale-0 opacity-100'
+        }`}
+      >
+        <ViewportStage
+          sourceImage={sourceImage}
+          isLoadingImage={isLoadingImage}
+          outputCanvasRef={outputCanvasRef}
+          outputVersion={outputVersion}
+          hasOutput={hasOutput}
+          hasModel={Boolean(modelMeta && isSessionReady)}
+          phase={phase}
+          tiles={tiles}
+          telemetry={telemetry}
+          statusText={statusText}
+          cropMode={cropMode}
+          cropRegion={cropRegion}
+          outputRegion={outputRegion}
+          editingCrop={editingCrop}
+          onChangeCropOrigin={handleChangeCropOrigin}
+          onSetEditingCrop={setEditingCrop}
+          onCancelUpscale={handleCancelUpscale}
+          onDropFile={handleSelectImageFile}
+          onClearImage={handleClearImage}
+          onSelectSample={handleSelectSample}
+        />
+      </div>
     </div>
   );
 }

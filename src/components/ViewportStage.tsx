@@ -1086,12 +1086,12 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           <>
             {viewMode !== 'after' && (
               <div className="absolute top-3 left-3 z-10 px-2 py-1 rounded-[3px] bg-[#0d0d0f]/80 border border-[#26262c] text-[11px] font-mono text-[#d4d4dc] pointer-events-none">
-                Before · {beforeScaleMode === 'bicubic' ? 'Bicubic' : 'Nearest'}
+                Before
               </div>
             )}
             {viewMode !== 'before' && (
               <div className="absolute top-3 right-3 z-10 px-2 py-1 rounded-[3px] bg-[#0d0d0f]/80 border border-[#8cc71a]/40 text-[11px] font-mono text-[#8cc71a] pointer-events-none">
-                After · 4× Nomos2
+                After
               </div>
             )}
           </>
