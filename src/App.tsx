@@ -1065,35 +1065,89 @@ export default function App() {
         onExportImage={handleExportImage}
       />
 
-      <div
-        className={`flex-1 min-w-0 h-full flex transition-[filter,opacity] duration-300 ease-in-out ${
-          isModelPreparing
-            ? 'grayscale opacity-45 pointer-events-none'
-            : 'grayscale-0 opacity-100'
-        }`}
-      >
-        <ViewportStage
-          sourceImage={sourceImage}
-          isLoadingImage={isLoadingImage}
-          outputCanvasRef={outputCanvasRef}
-          outputVersion={outputVersion}
-          hasOutput={hasOutput}
-          hasModel={Boolean(modelMeta && isSessionReady)}
-          phase={phase}
-          tiles={tiles}
-          telemetry={telemetry}
-          statusText={statusText}
-          cropMode={cropMode}
-          cropRegion={cropRegion}
-          outputRegion={outputRegion}
-          editingCrop={editingCrop}
-          onChangeCropOrigin={handleChangeCropOrigin}
-          onSetEditingCrop={setEditingCrop}
-          onCancelUpscale={handleCancelUpscale}
-          onDropFile={handleSelectImageFile}
-          onClearImage={handleClearImage}
-          onSelectSample={handleSelectSample}
-        />
+      <div className="relative flex-1 min-w-0 h-full flex">
+        <div
+          className={`flex-1 min-w-0 h-full flex transition-[filter,opacity] duration-300 ease-in-out ${
+            isModelPreparing
+              ? 'grayscale opacity-45 pointer-events-none'
+              : 'grayscale-0 opacity-100'
+          }`}
+        >
+          <ViewportStage
+            sourceImage={sourceImage}
+            isLoadingImage={isLoadingImage}
+            outputCanvasRef={outputCanvasRef}
+            outputVersion={outputVersion}
+            hasOutput={hasOutput}
+            hasModel={Boolean(modelMeta && isSessionReady)}
+            phase={phase}
+            tiles={tiles}
+            telemetry={telemetry}
+            statusText={statusText}
+            cropMode={cropMode}
+            cropRegion={cropRegion}
+            outputRegion={outputRegion}
+            editingCrop={editingCrop}
+            onChangeCropOrigin={handleChangeCropOrigin}
+            onSetEditingCrop={setEditingCrop}
+            onCancelUpscale={handleCancelUpscale}
+            onDropFile={handleSelectImageFile}
+            onClearImage={handleClearImage}
+            onSelectSample={handleSelectSample}
+          />
+        </div>
+
+        {/* Desktop Centered Model Initialization Overlay (Full-Color Above Dimmed Canvas) */}
+        {isModelPreparing && (() => {
+          const desktopDownloadPct =
+            downloadState.totalBytes && downloadState.totalBytes > 0
+              ? Math.min(
+                  100,
+                  Math.round((downloadState.downloadedBytes / downloadState.totalBytes) * 100)
+                )
+              : null;
+
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className="hidden md:flex absolute inset-0 z-30 items-center justify-center p-6 pointer-events-none"
+            >
+              <div className="bg-[#131317]/92 backdrop-blur-md border border-[#2a2a32] rounded-xl px-6 py-5 shadow-2xl max-w-sm w-full space-y-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Loader2 className="w-4 h-4 text-[#8cc71a] animate-spin shrink-0" />
+                    <span className="text-[12px] font-mono font-semibold uppercase tracking-[0.1em] text-[#f4f4f6] truncate">
+                      {isDownloading ? 'LOADING AI ENGINE' : 'RESTORING AI ENGINE'}
+                    </span>
+                  </div>
+                  {isDownloading && desktopDownloadPct !== null && (
+                    <span className="text-[12px] font-mono font-semibold tabular-nums text-[#8cc71a] shrink-0">
+                      {desktopDownloadPct}%
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-[12.5px] leading-relaxed text-[#a1a1aa]">
+                  {isDownloading
+                    ? 'Downloading neural weights locally. Please wait — this only happens once.'
+                    : 'Preparing cached model in GPU memory. Please wait a moment…'}
+                </p>
+
+                <div className="relative w-full h-[3px] bg-[#26262c] rounded-full overflow-hidden">
+                  {isDownloading && desktopDownloadPct !== null ? (
+                    <div
+                      className="h-full bg-[#8cc71a] rounded-full transition-[width] duration-150 ease-out"
+                      style={{ width: `${desktopDownloadPct}%` }}
+                    />
+                  ) : (
+                    <div className="h-full studio-indeterminate-bar" />
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

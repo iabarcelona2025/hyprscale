@@ -852,14 +852,6 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                   </button>
                 ))}
               </div>
-
-              <div className="flex items-center justify-between pt-1 border-t border-[#26262c] text-[11px] text-[#8e8e98]">
-                <span className="inline-flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  Zero uploads · Runs 100% locally in WebGPU
-                </span>
-                <span className="font-mono">NCHW · Opset 17</span>
-              </div>
             </div>
           </div>
           )
