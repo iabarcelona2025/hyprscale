@@ -36,6 +36,7 @@ import {
 } from './lib/modelFetcher';
 import {
   BUILTIN_SAMPLES,
+  buildExportFilename,
   loadFileToSourceImage,
   loadSampleToSourceImage,
 } from './lib/samples';
@@ -1182,11 +1183,7 @@ export default function App() {
         : exportFormat === 'webp'
           ? 'image/webp'
           : 'image/jpeg';
-    const ext = exportFormat === 'jpeg' ? 'jpg' : exportFormat;
-    const isCroppedOutput =
-      outputRegion &&
-      (outputRegion.width !== sourceImage.width || outputRegion.height !== sourceImage.height);
-    const filename = `${sourceImage.stem}${isCroppedOutput ? '_crop' : ''}.${ext}`;
+    const filename = buildExportFilename(sourceImage, exportFormat);
 
     canvas.toBlob(
       (blob) => {
@@ -1211,7 +1208,7 @@ export default function App() {
       mime,
       exportFormat === 'png' ? undefined : exportQuality
     );
-  }, [sourceImage, hasOutput, exportFormat, exportQuality, outputRegion]);
+  }, [sourceImage, hasOutput, exportFormat, exportQuality]);
 
   const isRunning = phase === 'running';
   const isDownloading = downloadState.active;

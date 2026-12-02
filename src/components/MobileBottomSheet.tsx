@@ -25,7 +25,7 @@ import type {
   TileOverlap,
   TileSize,
 } from '../types/upscaler';
-import { formatBytesMb, formatDuration } from '../lib/samples';
+import { buildExportFilename, formatBytesMb, formatDuration } from '../lib/samples';
 import { SCALE_FACTOR } from '../lib/onnxEngine';
 import { InfoTooltip } from './InfoTooltip';
 
@@ -174,10 +174,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   const progressPct =
     telemetry.totalTiles > 0 ? Math.max(0, Math.min(100, telemetry.progressPct)) : 0;
 
-  const exportExt = exportFormat === 'jpeg' ? 'jpg' : exportFormat;
-  const exportFilename = sourceImage
-    ? `${sourceImage.stem}${cropMode ? '_crop' : ''}.${exportExt}`
-    : `output.${exportExt}`;
+  const exportFilename = buildExportFilename(sourceImage, exportFormat);
 
   const finishDrag = useCallback(
     (finalOffset: number, velocityY: number) => {

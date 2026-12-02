@@ -28,7 +28,7 @@ import type {
   TileOverlap,
   TileSize,
 } from '../types/upscaler';
-import { formatBytesMb, formatDuration } from '../lib/samples';
+import { buildExportFilename, formatBytesMb, formatDuration } from '../lib/samples';
 import { SCALE_FACTOR } from '../lib/onnxEngine';
 import { HoverTooltip, InfoTooltip } from './InfoTooltip';
 import { OpticalLensBackdrop } from './OpticalLensBackdrop';
@@ -165,10 +165,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   const progressPct =
     telemetry.totalTiles > 0 ? Math.max(0, Math.min(100, telemetry.progressPct)) : 0;
 
-  const exportExt = exportFormat === 'jpeg' ? 'jpg' : exportFormat;
-  const exportFilename = sourceImage
-    ? `${sourceImage.stem}${cropMode ? '_crop' : ''}.${exportExt}`
-    : `output.${exportExt}`;
+  const exportFilename = buildExportFilename(sourceImage, exportFormat);
 
   return (
     <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">

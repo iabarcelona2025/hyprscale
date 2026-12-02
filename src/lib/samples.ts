@@ -1,4 +1,4 @@
-import type { SamplePreset, SourceImageData } from '../types/upscaler';
+import type { ExportFormat, SamplePreset, SourceImageData } from '../types/upscaler';
 
 export const BUILTIN_SAMPLES: SamplePreset[] = [
   {
@@ -27,9 +27,35 @@ export const BUILTIN_SAMPLES: SamplePreset[] = [
   },
 ];
 
-function stripExtension(filename: string): string {
-  const idx = filename.lastIndexOf('.');
-  return idx > 0 ? filename.slice(0, idx) : filename;
+export function stripExtension(filename: string): string {
+  const leaf = filename.split(/[\\/]/).pop()?.trim() ?? '';
+  if (!leaf) return '';
+  const idx = leaf.lastIndexOf('.');
+  if (idx === 0) return '';
+  return idx > 0 ? leaf.slice(0, idx) : leaf;
+}
+
+export function getExportExtension(format: ExportFormat): 'png' | 'webp' | 'jpg' {
+  switch (format) {
+    case 'png':
+      return 'png';
+    case 'webp':
+      return 'webp';
+    case 'jpeg':
+      return 'jpg';
+  }
+}
+
+export function buildExportFilename(
+  sourceImage: Pick<SourceImageData, 'name' | 'stem'> | null,
+  format: ExportFormat
+): string {
+  const rawBase = sourceImage
+    ? stripExtension(sourceImage.name || sourceImage.stem || '') || sourceImage.stem.trim()
+    : '';
+  const baseName = rawBase || 'image';
+  const ext = getExportExtension(format);
+  return `${baseName}_4xupscld.${ext}`;
 }
 
 function loadHtmlImage(src: string): Promise<HTMLImageElement> {
