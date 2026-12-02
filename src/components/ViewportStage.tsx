@@ -291,16 +291,12 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     if (!ctx) return;
 
     if (showOutputStage && outputRegion) {
-      // Draw the source region at its native source pixel resolution;
-      // CSS width/height scales it to exact 4x stageW/stageH with either bicubic (auto) or nearest (pixelated)
-      // OR draw directly onto 4x canvas using imageSmoothingEnabled for consistent cross-browser Nearest vs Bicubic!
-      canvas.width = outputRegion.width * SCALE_FACTOR;
-      canvas.height = outputRegion.height * SCALE_FACTOR;
+      // Draw the source region at its native 1x pixel resolution so large photos never exceed
+      // browser 2D canvas memory limits; CSS scales it to display size with auto (bicubic) or pixelated (nearest).
+      canvas.width = outputRegion.width;
+      canvas.height = outputRegion.height;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = beforeScaleMode === 'bicubic';
-      if (beforeScaleMode === 'bicubic') {
-        ctx.imageSmoothingQuality = 'high';
-      }
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
         sourceImage.canvas,
         outputRegion.x,
@@ -309,8 +305,8 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         outputRegion.height,
         0,
         0,
-        canvas.width,
-        canvas.height
+        outputRegion.width,
+        outputRegion.height
       );
     } else {
       canvas.width = sourceImage.width;
@@ -319,7 +315,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(sourceImage.canvas, 0, 0);
     }
-  }, [sourceImage, showOutputStage, outputRegion, beforeScaleMode]);
+  }, [sourceImage, showOutputStage, outputRegion]);
 
   // Wheel zoom around cursor
   const handleWheel = (e: React.WheelEvent) => {
@@ -1086,17 +1082,16 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           </div>
           )
         ) : (
-          /* Zoom & Pan Transform Layer */
-          <div className="w-full h-full flex items-center justify-center">
+          /* Zoom & Pan Display Layer (sized in actual on-screen CSS pixels to prevent GPU compositor clipping on large 4x images) */
+          <div className="relative w-full h-full overflow-hidden">
             <div
               ref={stageFrameRef}
               style={{
-                width: `${stageW}px`,
-                height: `${stageH}px`,
-                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-                transformOrigin: 'center center',
+                width: `${Math.max(1, stageW * zoom)}px`,
+                height: `${Math.max(1, stageH * zoom)}px`,
+                transform: `translate3d(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px), 0)`,
               }}
-              className="relative shrink-0 shadow-[0_0_0_1px_#26262c] bg-[#0d0d0f]"
+              className="absolute left-1/2 top-1/2 shadow-[0_0_0_1px_#26262c] bg-[#0d0d0f]"
             >
               {/* Layer 1: Before / Source Canvas */}
               <canvas
@@ -1147,8 +1142,8 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                             height={h}
                             fill="rgba(13, 13, 15, 0.35)"
                             stroke="rgba(255, 255, 255, 0.14)"
-                            strokeWidth={Math.max(1, 1 / zoom)}
-                            strokeDasharray={`${Math.max(6, 6 / zoom)} ${Math.max(4, 4 / zoom)}`}
+                            strokeWidth={Math.max(1, 1 / Math.max(zoom, 0.05))}
+                            strokeDasharray={`${Math.max(6, 6 / Math.max(zoom, 0.05))} ${Math.max(4, 4 / Math.max(zoom, 0.05))}`}
                           />
                         );
                       }
@@ -1162,7 +1157,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                           height={h}
                           fill="none"
                           stroke="rgba(255, 255, 255, 0.14)"
-                          strokeWidth={Math.max(1, 1 / zoom)}
+                          strokeWidth={Math.max(1, 1 / Math.max(zoom, 0.05))}
                         />
                       );
                     })}
@@ -1171,27 +1166,24 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                   {tiles
                     .filter((tile) => tile.status === 'active')
                     .map((tile) => {
-                      const x = tile.coreX * SCALE_FACTOR;
-                      const y = tile.coreY * SCALE_FACTOR;
-                      const w = tile.coreW * SCALE_FACTOR;
-                      const h = tile.coreH * SCALE_FACTOR;
-                      const invZoom = 1 / Math.max(zoom, 0.05);
-                      const borderPx = Math.max(1.75, 1.75 * invZoom);
-                      const innerGlowPx = Math.max(12, 12 * invZoom);
-                      const outerGlowPx = Math.max(10, 10 * invZoom);
+                      const xPct = stageW > 0 ? ((tile.coreX * SCALE_FACTOR) / stageW) * 100 : 0;
+                      const yPct = stageH > 0 ? ((tile.coreY * SCALE_FACTOR) / stageH) * 100 : 0;
+                      const wPct = stageW > 0 ? ((tile.coreW * SCALE_FACTOR) / stageW) * 100 : 0;
+                      const hPct = stageH > 0 ? ((tile.coreH * SCALE_FACTOR) / stageH) * 100 : 0;
 
                       return (
                         <div
                           key={`active-tile-${tile.index}`}
                           className="tile-active-breathe absolute pointer-events-none box-border"
                           style={{
-                            left: `${x}px`,
-                            top: `${y}px`,
-                            width: `${w}px`,
-                            height: `${h}px`,
+                            left: `${xPct}%`,
+                            top: `${yPct}%`,
+                            width: `${wPct}%`,
+                            height: `${hPct}%`,
                             backgroundColor: 'rgba(249, 115, 22, 0.22)',
-                            border: `${borderPx}px solid #f97316`,
-                            boxShadow: `inset 0 0 ${innerGlowPx}px rgba(249, 115, 22, 0.25), 0 0 ${outerGlowPx}px rgba(249, 115, 22, 0.35)`,
+                            border: '1.75px solid #f97316',
+                            boxShadow:
+                              'inset 0 0 12px rgba(249, 115, 22, 0.25), 0 0 10px rgba(249, 115, 22, 0.35)',
                           }}
                         />
                       );
@@ -1208,32 +1200,23 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                     aria-valuetext={`${cropRegion.width} by ${cropRegion.height} at x ${cropRegion.x}, y ${cropRegion.y}`}
                     onPointerDown={handleCropPointerDown}
                     style={{
-                      left: `${cropRegion.x}px`,
-                      top: `${cropRegion.y}px`,
-                      width: `${cropRegion.width}px`,
-                      height: `${cropRegion.height}px`,
+                      left: `${stageW > 0 ? (cropRegion.x / stageW) * 100 : 0}%`,
+                      top: `${stageH > 0 ? (cropRegion.y / stageH) * 100 : 0}%`,
+                      width: `${stageW > 0 ? (cropRegion.width / stageW) * 100 : 0}%`,
+                      height: `${stageH > 0 ? (cropRegion.height / stageH) * 100 : 0}%`,
                       boxShadow: '0 0 0 9999px rgba(13, 13, 15, 0.62)',
-                      borderWidth: `${Math.max(1.5, 1.5 / zoom)}px`,
+                      borderWidth: '1.5px',
                     }}
                     className="absolute border-[#8cc71a] cursor-move pointer-events-auto touch-none"
                   >
                     {/* Center crosshair */}
-                    <div
-                      style={{ transform: `scale(${1 / zoom})` }}
-                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none"
-                    >
+                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none">
                       <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[#8cc71a]/75 -translate-x-1/2" />
                       <div className="absolute top-1/2 left-0 right-0 h-px bg-[#8cc71a]/75 -translate-y-1/2" />
                     </div>
 
-                    {/* Floating coordinate label (counter-scaled to remain crisp) */}
-                    <div
-                      style={{
-                        transform: `scale(${1 / zoom})`,
-                        transformOrigin: 'top left',
-                      }}
-                      className="absolute -top-6 left-0 px-1.5 py-0.5 rounded-[2px] bg-[#8cc71a] text-[#0d0d0f] font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap pointer-events-none"
-                    >
+                    {/* Floating coordinate label */}
+                    <div className="absolute -top-6 left-0 px-1.5 py-0.5 rounded-[2px] bg-[#8cc71a] text-[#0d0d0f] font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap pointer-events-none">
                       {cropRegion.width}×{cropRegion.height} @ ({cropRegion.x}, {cropRegion.y})
                     </div>
                   </div>
@@ -1252,14 +1235,10 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                     isMobile ? 'w-11' : 'w-6'
                   }`}
                 >
-                  {/* Crisp 1px vertical hairline (counter-scaled width for hairline sharpness) */}
+                  {/* Crisp vertical hairline */}
+                  <div className="w-[1.5px] h-full bg-[#8cc71a] shadow-[0_0_8px_rgba(0,0,0,0.85)]" />
+                  {/* Tactile grip handle */}
                   <div
-                    style={{ width: `${Math.max(1.5, 1.5 / zoom)}px` }}
-                    className="h-full bg-[#8cc71a] shadow-[0_0_8px_rgba(0,0,0,0.85)]"
-                  />
-                  {/* Tactile grip handle counter-scaled to stay constant UI size */}
-                  <div
-                    style={{ transform: `scale(${1 / zoom})` }}
                     className={`absolute rounded-[4px] bg-[#16161a] border border-[#8cc71a] text-[#8cc71a] shadow-lg flex items-center justify-center touch-none ${
                       isMobile ? 'w-9 h-10' : 'w-7 h-9'
                     }`}
