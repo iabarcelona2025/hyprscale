@@ -323,6 +323,21 @@ input[type="range"].studio-slider::-moz-range-thumb {
   will-change: transform, opacity;
 }
 
+@keyframes tileBreathe {
+  0%,
+  100% {
+    opacity: 0.38;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.tile-active-breathe {
+  animation: tileBreathe 1.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -335,5 +350,10 @@ input[type="range"].studio-slider::-moz-range-thumb {
   .scale-letter-first,
   .scale-letter-emerge {
     animation-delay: 0ms !important;
+  }
+
+  .tile-active-breathe {
+    animation: none !important;
+    opacity: 0.72;
   }
 }

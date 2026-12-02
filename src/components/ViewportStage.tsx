@@ -146,6 +146,15 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   const [stageDragOver, setStageDragOver] = useState<boolean>(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
 
+  const prevPhaseRef = useRef<InferencePhase>(phase);
+  useEffect(() => {
+    const prevPhase = prevPhaseRef.current;
+    prevPhaseRef.current = phase;
+    if (prevPhase === 'running' && phase === 'completed') {
+      setShowTileGrid((current) => (current ? false : current));
+    }
+  }, [phase]);
+
   useEffect(() => {
     if (!confirmClearOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1001,33 +1010,34 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
               {/* Layer 3: Live Tile Progress Overlay */}
               {showOutputStage && showTileGrid && tiles.length > 0 && (!canCompare || splitPercent < 99.5) && (
-                <svg
-                  viewBox={`0 0 ${stageW} ${stageH}`}
-                  className="absolute inset-0 w-full h-full pointer-events-none"
-                >
-                  {tiles.map((tile) => {
-                    const x = tile.coreX * SCALE_FACTOR;
-                    const y = tile.coreY * SCALE_FACTOR;
-                    const w = tile.coreW * SCALE_FACTOR;
-                    const h = tile.coreH * SCALE_FACTOR;
+                <>
+                  <svg
+                    viewBox={`0 0 ${stageW} ${stageH}`}
+                    className="absolute inset-0 w-full h-full pointer-events-none"
+                  >
+                    {tiles.map((tile) => {
+                      if (tile.status === 'active') return null;
+                      const x = tile.coreX * SCALE_FACTOR;
+                      const y = tile.coreY * SCALE_FACTOR;
+                      const w = tile.coreW * SCALE_FACTOR;
+                      const h = tile.coreH * SCALE_FACTOR;
 
-                    if (tile.status === 'active') {
-                      return (
-                        <g key={tile.index}>
+                      if (tile.status === 'pending') {
+                        return (
                           <rect
+                            key={tile.index}
                             x={x}
                             y={y}
                             width={w}
                             height={h}
-                            fill="rgba(140, 199, 26, 0.14)"
-                            stroke="#8cc71a"
-                            strokeWidth={Math.max(2, 2 / zoom)}
+                            fill="rgba(13, 13, 15, 0.35)"
+                            stroke="rgba(255, 255, 255, 0.14)"
+                            strokeWidth={Math.max(1, 1 / zoom)}
+                            strokeDasharray={`${Math.max(6, 6 / zoom)} ${Math.max(4, 4 / zoom)}`}
                           />
-                        </g>
-                      );
-                    }
+                        );
+                      }
 
-                    if (tile.status === 'pending') {
                       return (
                         <rect
                           key={tile.index}
@@ -1035,28 +1045,43 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                           y={y}
                           width={w}
                           height={h}
-                          fill="rgba(13, 13, 15, 0.35)"
-                          stroke="rgba(255, 255, 255, 0.2)"
+                          fill="none"
+                          stroke="rgba(255, 255, 255, 0.14)"
                           strokeWidth={Math.max(1, 1 / zoom)}
-                          strokeDasharray={`${Math.max(6, 6 / zoom)} ${Math.max(4, 4 / zoom)}`}
                         />
                       );
-                    }
+                    })}
+                  </svg>
 
-                    return (
-                      <rect
-                        key={tile.index}
-                        x={x}
-                        y={y}
-                        width={w}
-                        height={h}
-                        fill="none"
-                        stroke="rgba(140, 199, 26, 0.28)"
-                        strokeWidth={Math.max(1, 1 / zoom)}
-                      />
-                    );
-                  })}
-                </svg>
+                  {tiles
+                    .filter((tile) => tile.status === 'active')
+                    .map((tile) => {
+                      const x = tile.coreX * SCALE_FACTOR;
+                      const y = tile.coreY * SCALE_FACTOR;
+                      const w = tile.coreW * SCALE_FACTOR;
+                      const h = tile.coreH * SCALE_FACTOR;
+                      const invZoom = 1 / Math.max(zoom, 0.05);
+                      const borderPx = Math.max(1.75, 1.75 * invZoom);
+                      const innerGlowPx = Math.max(12, 12 * invZoom);
+                      const outerGlowPx = Math.max(10, 10 * invZoom);
+
+                      return (
+                        <div
+                          key={`active-tile-${tile.index}`}
+                          className="tile-active-breathe absolute pointer-events-none box-border"
+                          style={{
+                            left: `${x}px`,
+                            top: `${y}px`,
+                            width: `${w}px`,
+                            height: `${h}px`,
+                            backgroundColor: 'rgba(249, 115, 22, 0.22)',
+                            border: `${borderPx}px solid #f97316`,
+                            boxShadow: `inset 0 0 ${innerGlowPx}px rgba(249, 115, 22, 0.25), 0 0 ${outerGlowPx}px rgba(249, 115, 22, 0.35)`,
+                          }}
+                        />
+                      );
+                    })}
+                </>
               )}
 
               {/* Layer 4: Draggable Quick-Test Crop Reticle (Source / Crop-Editor Mode) */}
