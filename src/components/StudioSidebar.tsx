@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -167,6 +167,20 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
 
   const progressPct =
     telemetry.totalTiles > 0 ? Math.max(0, Math.min(100, telemetry.progressPct)) : 0;
+
+  const [isHoveringCancel, setIsHoveringCancel] = useState(false);
+  const runStartedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (isRunning) {
+      runStartedAtRef.current = performance.now();
+      setIsHoveringCancel(false);
+    } else {
+      setIsHoveringCancel(false);
+    }
+  }, [isRunning]);
+
+  const showCancelRollover = isRunning && !isCancelling && isHoveringCancel;
 
   const exportFilename = buildExportFilename(sourceImage, exportFormat);
 
@@ -568,19 +582,79 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 type="button"
                 disabled={isCancelling}
                 onClick={onCancelUpscale}
-                className={`flex-1 h-10 px-4 rounded-[4px] bg-[#e5484d]/15 border border-[#e5484d]/50 text-[#ff8a8e] font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5484d] ${
-                  isCancelling ? 'opacity-70 cursor-wait' : 'hover:bg-[#e5484d]/25'
+                onMouseEnter={() => {
+                  if (!isCancelling) setIsHoveringCancel(true);
+                }}
+                onMouseMove={() => {
+                  if (
+                    !isCancelling &&
+                    !isHoveringCancel &&
+                    performance.now() - runStartedAtRef.current > 250
+                  ) {
+                    setIsHoveringCancel(true);
+                  }
+                }}
+                onMouseLeave={() => setIsHoveringCancel(false)}
+                onFocus={() => {
+                  if (!isCancelling) setIsHoveringCancel(true);
+                }}
+                onBlur={() => setIsHoveringCancel(false)}
+                aria-label={isCancelling ? 'Cancelling upscale' : 'Cancel upscale'}
+                className={`relative flex-1 h-10 rounded-[4px] overflow-hidden border font-semibold text-[13px] transition-colors duration-150 whitespace-nowrap focus-visible:outline-none ${
+                  isCancelling
+                    ? 'bg-[#241316] border-[#e5484d]/50 opacity-75 cursor-wait'
+                    : showCancelRollover
+                      ? 'bg-[#261316] border-[#e5484d]/80 focus-visible:ring-2 focus-visible:ring-[#e5484d]'
+                      : 'bg-[#1c1c22] border-[#8cc71a]/50 focus-visible:ring-2 focus-visible:ring-[#8cc71a]'
                 }`}
               >
+                {/* Live filling progress bar inside the Upscale 4x button (keeps advancing on rollover until clicked) */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-y-0 left-0 transition-[width,background-color] duration-[180ms] ease-linear ${
+                    isCancelling
+                      ? 'bg-[#e5484d]/35'
+                      : showCancelRollover
+                        ? 'bg-[#e5484d]'
+                        : 'bg-[#8cc71a]'
+                  }`}
+                  style={{ width: `${progressPct}%` }}
+                />
+
                 {isCancelling ? (
-                  <>
+                  <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#ff8a8e]">
                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     <span>Cancelling...</span>
+                  </span>
+                ) : showCancelRollover ? (
+                  <>
+                    <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#ff8a8e] uppercase tracking-[0.04em]">
+                      <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span>CANCEL UPSCALE</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      style={{ clipPath: `inset(0 ${100 - progressPct}% 0 0)` }}
+                      className="pointer-events-none absolute inset-0 z-20 inline-flex items-center justify-center gap-2 px-4 text-[#ffffff] uppercase tracking-[0.04em] transition-[clip-path] duration-[180ms] ease-linear"
+                    >
+                      <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span>CANCEL UPSCALE</span>
+                    </span>
                   </>
                 ) : (
                   <>
-                    <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                    <span>Cancel Upscale</span>
+                    <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#e4e4ea]">
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0 text-[#8cc71a]" />
+                      <span>{cropMode ? 'Upscale Crop 4×' : 'Upscale 4×'}</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      style={{ clipPath: `inset(0 ${100 - progressPct}% 0 0)` }}
+                      className="pointer-events-none absolute inset-0 z-20 inline-flex items-center justify-center gap-2 px-4 text-[#0d0d0f] transition-[clip-path] duration-[180ms] ease-linear"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0 text-[#0d0d0f]" />
+                      <span>{cropMode ? 'Upscale Crop 4×' : 'Upscale 4×'}</span>
+                    </span>
                   </>
                 )}
               </button>
@@ -606,15 +680,6 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                       : `Tile ${telemetry.completedTiles} / ${telemetry.totalTiles}`}
                   </span>
                   <span className="text-[#8cc71a] font-medium shrink-0">{progressPct}%</span>
-                </div>
-
-                <div className="w-full h-1.5 bg-[#26262c] rounded-[2px] overflow-hidden">
-                  <div
-                    className={`h-full transition-[width] duration-[180ms] ease-linear ${
-                      phase === 'cancelled' ? 'bg-[#e5a00d]' : 'bg-[#8cc71a]'
-                    }`}
-                    style={{ width: `${progressPct}%` }}
-                  />
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 pt-0.5 text-[11px]">
