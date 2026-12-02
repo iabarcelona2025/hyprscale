@@ -55,6 +55,7 @@ import type {
 const EMPTY_TELEMETRY: InferenceTelemetry = {
   completedTiles: 0,
   totalTiles: 0,
+  progressPct: 0,
   elapsedMs: 0,
   avgMsPerTile: 0,
   etaMs: 0,
@@ -85,6 +86,8 @@ export default function App() {
   const downloadAbortRef = useRef<AbortController | null>(null);
   const outputCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const elapsedTimerRef = useRef<number | null>(null);
+  const intraTileTimerRef = useRef<number | null>(null);
+  const lastTileMsByAreaRef = useRef<Map<number, number>>(new Map());
   const originalTitleRef = useRef<string>(
     typeof document !== 'undefined' ? document.title : 'HYPR SCALE'
   );
@@ -141,25 +144,30 @@ export default function App() {
     }
   }, []);
 
+  const stopIntraTileTimer = useCallback(() => {
+    if (intraTileTimerRef.current !== null) {
+      window.clearInterval(intraTileTimerRef.current);
+      intraTileTimerRef.current = null;
+    }
+  }, []);
+
   // Dynamically update browser tab title during inference and restore when finished/cancelled
   useEffect(() => {
     if (phase === 'running') {
-      const pct =
-        telemetry.totalTiles > 0
-          ? Math.min(100, Math.round((telemetry.completedTiles / telemetry.totalTiles) * 100))
-          : 0;
-      document.title = `[${pct}%] Upscaling...`;
+      document.title = `[${telemetry.progressPct}%] Upscaling...`;
     } else {
       document.title = originalTitleRef.current;
     }
-  }, [phase, telemetry.completedTiles, telemetry.totalTiles]);
+  }, [phase, telemetry.progressPct]);
 
   useEffect(() => {
     const savedTitle = originalTitleRef.current;
     return () => {
+      stopElapsedTimer();
+      stopIntraTileTimer();
       document.title = savedTitle;
     };
-  }, []);
+  }, [stopElapsedTimer, stopIntraTileTimer]);
 
   const initializeSessionFromBytes = useCallback(async (bytes: Uint8Array) => {
     setIsModelLoading(true);
@@ -586,6 +594,7 @@ export default function App() {
     setTelemetry({
       completedTiles: 0,
       totalTiles: totalCount,
+      progressPct: 0,
       elapsedMs: 0,
       avgMsPerTile: 0,
       etaMs: 0,
@@ -621,6 +630,20 @@ export default function App() {
       return;
     }
 
+    const estimateExpectedTileMs = (tile: TileRect): number => {
+      if (tileDurations.length > 0) {
+        return tileDurations.reduce((sum, d) => sum + d, 0) / tileDurations.length;
+      }
+      const pixelArea = tile.padW * tile.padH;
+      const previousAreaMs = lastTileMsByAreaRef.current.get(pixelArea);
+      if (previousAreaMs !== undefined && previousAreaMs > 0) {
+        return previousAreaMs;
+      }
+      // Proportional fallback: ~4000ms for 128x128 (16,384 px), ~14000ms for 256x256 (65,536 px)
+      const areaUnits = pixelArea / (128 * 128);
+      return Math.max(2000, Math.round(1000 + areaUnits * 3250));
+    };
+
     try {
       const result = await runTiledUpscale({
         session,
@@ -636,24 +659,70 @@ export default function App() {
             ...prev,
             completedTiles: 0,
             totalTiles: plan.length,
+            progressPct: 0,
           }));
         },
         onTileStart: (activeTile) => {
+          stopIntraTileTimer();
           setTiles((prev) =>
             prev.map((t) =>
               t.index === activeTile.index ? { ...t, status: 'active' } : t
             )
           );
-          if (activeTile.index === 0) {
-            setStatusText(`Preparing tile 1 / ${totalCount} (0%)...`);
-          }
+          const tileStartPct = totalCount > 0 ? Math.round((activeTile.index / totalCount) * 100) : 0;
+          setStatusText(
+            `Preparing tile ${activeTile.index + 1} / ${totalCount} (${tileStartPct}%)...`
+          );
+        },
+        onTileInferenceStart: (activeTile) => {
+          stopIntraTileTimer();
+          if (controller.signal.aborted) return;
+
+          const tileStartMs = performance.now();
+          const tileStartPct = totalCount > 0 ? (activeTile.index / totalCount) * 100 : 0;
+          const tileEndPct = totalCount > 0 ? ((activeTile.index + 1) / totalCount) * 100 : 100;
+          const expectedTileMs = estimateExpectedTileMs(activeTile);
+          const initialPct = Math.min(99, Math.round(tileStartPct));
+
+          setStatusText(
+            `Upscaling tile ${activeTile.index + 1} / ${totalCount} (${initialPct}%)...`
+          );
+
+          intraTileTimerRef.current = window.setInterval(() => {
+            if (controller.signal.aborted) {
+              stopIntraTileTimer();
+              return;
+            }
+            const tileElapsedMs = performance.now() - tileStartMs;
+            const p = Math.min(0.94, 1 - Math.exp(-tileElapsedMs / (expectedTileMs * 0.55)));
+            const interpolatedPct = Math.min(
+              99,
+              Math.round(tileStartPct + p * (tileEndPct - tileStartPct))
+            );
+            setTelemetry((prev) => ({
+              ...prev,
+              progressPct: Math.max(prev.progressPct, interpolatedPct),
+            }));
+            setStatusText(
+              `Upscaling tile ${activeTile.index + 1} / ${totalCount} (${interpolatedPct}%)...`
+            );
+          }, 100);
         },
         onTileComplete: (doneTile, tileDurationMs, completedCount, total) => {
+          stopIntraTileTimer();
           tileDurations.push(tileDurationMs);
+
+          const pixelArea = doneTile.padW * doneTile.padH;
+          const prevAreaMs = lastTileMsByAreaRef.current.get(pixelArea);
+          lastTileMsByAreaRef.current.set(
+            pixelArea,
+            prevAreaMs !== undefined ? prevAreaMs * 0.4 + tileDurationMs * 0.6 : tileDurationMs
+          );
+
           const avgMs =
             tileDurations.reduce((sum, d) => sum + d, 0) / tileDurations.length;
           const remaining = Math.max(0, total - completedCount);
-          const pct = total > 0 ? Math.min(100, Math.round((completedCount / total) * 100)) : 0;
+          const exactPct = total > 0 ? Math.min(100, Math.round((completedCount / total) * 100)) : 100;
 
           setHasOutput(true);
           setOutputVersion((v) => v + 1);
@@ -664,12 +733,13 @@ export default function App() {
           );
           setStatusText(
             completedCount < total
-              ? `Processing tile ${completedCount + 1} / ${total} (${pct}%)...`
+              ? `Preparing tile ${completedCount + 1} / ${total} (${exactPct}%)...`
               : null
           );
           setTelemetry({
             completedTiles: completedCount,
             totalTiles: total,
+            progressPct: exactPct,
             elapsedMs: performance.now() - runStartMs,
             avgMsPerTile: avgMs,
             etaMs: remaining * avgMs,
@@ -677,28 +747,37 @@ export default function App() {
         },
       });
 
+      stopIntraTileTimer();
       stopElapsedTimer();
       setStatusText(null);
       setTelemetry((prev) => ({
         ...prev,
+        progressPct: result.cancelled
+          ? result.totalTiles > 0
+            ? Math.min(100, Math.round((result.completedTiles / result.totalTiles) * 100))
+            : 0
+          : 100,
         elapsedMs: performance.now() - runStartMs,
         etaMs: 0,
       }));
       setPhase(result.cancelled ? 'cancelled' : 'completed');
     } catch (err) {
+      stopIntraTileTimer();
       stopElapsedTimer();
       setStatusText(null);
       const classified = classifyEngineError(err);
       setEngineError(classified);
       setPhase('error');
     } finally {
+      stopIntraTileTimer();
       abortControllerRef.current = null;
     }
-  }, [sourceImage, cropMode, cropRegion, tileSize, overlap, stopElapsedTimer]);
+  }, [sourceImage, cropMode, cropRegion, tileSize, overlap, stopElapsedTimer, stopIntraTileTimer]);
 
   const handleCancelUpscale = useCallback(() => {
+    stopIntraTileTimer();
     abortControllerRef.current?.abort();
-  }, []);
+  }, [stopIntraTileTimer]);
 
   const handleQuickRecoverTile128 = useCallback(() => {
     setTileSize(128);

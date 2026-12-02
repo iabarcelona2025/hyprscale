@@ -268,6 +268,7 @@ export interface RunTiledUpscaleParams {
   signal: AbortSignal;
   onPlanReady?: (tiles: TileRect[]) => void;
   onTileStart?: (tile: TileRect) => void;
+  onTileInferenceStart?: (tile: TileRect) => void;
   onTileComplete?: (tile: TileRect, tileDurationMs: number, completedCount: number, totalCount: number) => void;
 }
 
@@ -287,6 +288,7 @@ export async function runTiledUpscale({
   signal,
   onPlanReady,
   onTileStart,
+  onTileInferenceStart,
   onTileComplete,
 }: RunTiledUpscaleParams): Promise<RunTiledUpscaleResult> {
   const srcCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
@@ -345,6 +347,7 @@ export async function runTiledUpscale({
 
     try {
       inputTensor = new ort.Tensor('float32', inputFloat32, [1, 3, tile.padH, tile.padW]);
+      onTileInferenceStart?.(tile);
       const feeds: Record<string, ort.Tensor> = { [inputName]: inputTensor };
       const results = await session.run(feeds);
       outputTensor = results[outputName] ?? Object.values(results)[0] ?? null;

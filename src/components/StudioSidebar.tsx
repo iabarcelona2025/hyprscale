@@ -161,9 +161,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   const targetOutH = targetInputH * SCALE_FACTOR;
 
   const progressPct =
-    telemetry.totalTiles > 0
-      ? Math.min(100, Math.round((telemetry.completedTiles / telemetry.totalTiles) * 100))
-      : 0;
+    telemetry.totalTiles > 0 ? Math.max(0, Math.min(100, telemetry.progressPct)) : 0;
 
   const exportExt = exportFormat === 'jpeg' ? 'jpg' : exportFormat;
   const exportFilename = sourceImage
@@ -577,7 +575,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
               <div className="space-y-2.5 pt-1">
                 <div className="flex items-center justify-between gap-2 text-[12px] font-mono tabular-nums">
                   <span className="text-[#f4f4f6] truncate">
-                    {isRunning && telemetry.completedTiles === 0 && statusText
+                    {isRunning && statusText
                       ? statusText
                       : `Tile ${telemetry.completedTiles} / ${telemetry.totalTiles}`}
                   </span>
@@ -586,13 +584,10 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
 
                 <div className="w-full h-1.5 bg-[#26262c] rounded-[2px] overflow-hidden">
                   <div
-                    className={`h-full transition-transform duration-150 origin-left ${
+                    className={`h-full transition-[width] duration-[180ms] ease-linear ${
                       phase === 'cancelled' ? 'bg-[#e5a00d]' : 'bg-[#8cc71a]'
                     }`}
-                    style={{
-                      width: '100%',
-                      transform: `scaleX(${progressPct / 100})`,
-                    }}
+                    style={{ width: `${progressPct}%` }}
                   />
                 </div>
 

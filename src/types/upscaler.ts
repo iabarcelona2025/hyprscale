@@ -55,6 +55,7 @@ export interface ModelDownloadState {
 export interface InferenceTelemetry {
   completedTiles: number;
   totalTiles: number;
+  progressPct: number;
   elapsedMs: number;
   avgMsPerTile: number;
   etaMs: number;

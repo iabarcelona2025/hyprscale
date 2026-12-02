@@ -1049,15 +1049,14 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
             }`}
           >
             {(() => {
-              const hudPct =
-                telemetry.totalTiles > 0
-                  ? Math.min(100, Math.round((telemetry.completedTiles / telemetry.totalTiles) * 100))
-                  : 0;
-              const barScale = hudPct > 0 ? hudPct / 100 : 0.025;
+              const hudPct = Math.max(0, Math.min(100, telemetry.progressPct));
+              const barWidthPct = hudPct > 0 ? hudPct : 2.5;
               const primaryLabel =
-                telemetry.completedTiles === 0
-                  ? statusText ?? `Preparing tile 1 / ${telemetry.totalTiles || 1} (0%)...`
-                  : `Tile ${telemetry.completedTiles} / ${telemetry.totalTiles}`;
+                statusText ??
+                `Upscaling tile ${Math.min(
+                  telemetry.totalTiles || 1,
+                  telemetry.completedTiles + 1
+                )} / ${telemetry.totalTiles || 1} (${hudPct}%)...`;
 
               return (
                 <>
@@ -1099,11 +1098,8 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
                   <div className="w-full h-1.5 bg-[#26262c] rounded-[2px] overflow-hidden">
                     <div
-                      className="h-full bg-[#8cc71a] transition-transform duration-200 origin-left"
-                      style={{
-                        width: '100%',
-                        transform: `scaleX(${barScale})`,
-                      }}
+                      className="h-full bg-[#8cc71a] transition-[width] duration-[180ms] ease-linear"
+                      style={{ width: `${barWidthPct}%` }}
                     />
                   </div>
                 </>
