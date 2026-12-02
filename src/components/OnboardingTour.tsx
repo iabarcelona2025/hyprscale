@@ -194,7 +194,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
           id: 'mobile-settings',
           targetSelector: '[data-tour="mobile-settings"]',
           preferredPlacement: 'top',
-          title: 'Quick-Test Crop & Tile Size',
+          title: 'Sample & Tile Size',
           description:
             'Preview real 4× sharpness in seconds before processing the full image, and tune Tile Size to balance GPU memory and speed.',
           exampleLabel: 'Example',
@@ -243,7 +243,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
         targetSelector: '[data-tour="quick-crop"]',
         fallbackSelector: '[data-tour="mobile-settings"]',
         preferredPlacement: 'right',
-        title: 'Quick-Test Crop',
+        title: 'Sample',
         description: 'Preview real 4× sharpness in seconds before processing the entire image.',
         exampleLabel: 'Example',
         exampleText:

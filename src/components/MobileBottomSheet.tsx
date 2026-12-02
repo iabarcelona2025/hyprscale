@@ -158,6 +158,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
 
   const isRunning = phase === 'running';
   const isDownloading = downloadState.active;
+  const hasImage = Boolean(sourceImage);
 
   const downloadPct =
     downloadState.totalBytes && downloadState.totalBytes > 0
@@ -629,7 +630,12 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           </section>
 
           {/* 2. Inference Settings */}
-          <section className="p-4 space-y-3.5">
+          <section
+            aria-disabled={!hasImage}
+            className={`p-4 space-y-3.5 transition-opacity duration-200 ${
+              !hasImage ? 'opacity-45 pointer-events-none' : ''
+            }`}
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">
                 Inference Settings
@@ -661,7 +667,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   <button
                     key={size}
                     type="button"
-                    disabled={isRunning}
+                    disabled={isRunning || !hasImage}
                     onClick={() => onChangeTileSize(size)}
                     className={`py-2 text-[12px] font-mono tabular-nums rounded-[3px] transition-colors whitespace-nowrap ${
                       tileSize === size
@@ -692,7 +698,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   <button
                     key={ov}
                     type="button"
-                    disabled={isRunning}
+                    disabled={isRunning || !hasImage}
                     onClick={() => onChangeOverlap(ov)}
                     className={`py-2 text-[12px] font-mono tabular-nums rounded-[3px] transition-colors whitespace-nowrap ${
                       overlap === ov
@@ -713,24 +719,25 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   <input
                     type="checkbox"
                     checked={cropMode}
-                    disabled={isRunning || !sourceImage}
+                    disabled={isRunning || !hasImage}
                     onChange={(e) => onToggleCropMode(e.target.checked)}
                     className="w-4 h-4 accent-[#8cc71a] rounded-[2px]"
                   />
                   <span className="inline-flex items-center gap-1.5">
                     <Crop className="w-3.5 h-3.5 text-[#8cc71a]" />
-                    Quick-Test Crop
+                    Sample
                   </span>
                 </label>
                 {cropMode && sourceImage && (
                   <button
                     type="button"
-                    disabled={isRunning}
+                    disabled={isRunning || !hasImage}
                     onClick={onCenterCrop}
-                    className="inline-flex items-center gap-1 text-[11px] text-[#8e8e98] active:text-[#f4f4f6] transition-colors py-1 px-1.5 disabled:opacity-40"
+                    aria-label="Center sample crop"
+                    title="Center sample crop"
+                    className="p-1.5 rounded-[3px] inline-flex items-center justify-center text-[#8e8e98] active:text-[#f4f4f6] transition-colors disabled:opacity-40"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    Center
+                    <RotateCcw className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -742,7 +749,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                       <button
                         key={sz}
                         type="button"
-                        disabled={isRunning}
+                        disabled={isRunning || !hasImage}
                         onClick={() => onChangeCropSize(sz)}
                         className={`py-1.5 text-[11px] font-mono tabular-nums rounded-[3px] transition-colors whitespace-nowrap ${
                           cropSize === sz
@@ -803,7 +810,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                         </span>
                       </div>
                       <div>
-                        <span className="text-[#8e8e98] block">ETA</span>
+                        <span className="text-[#8e8e98] block">Estimated</span>
                         <span className="font-mono tabular-nums text-[#e4e4ea]">
                           {isRunning
                             ? telemetry.completedTiles > 0
@@ -861,7 +868,13 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           ) : null}
 
           {/* 4. Export Controls */}
-          <section ref={exportSectionRef} className="p-4 space-y-3">
+          <section
+            ref={exportSectionRef}
+            aria-disabled={!hasImage}
+            className={`p-4 space-y-3 transition-opacity duration-200 ${
+              !hasImage ? 'opacity-45 pointer-events-none' : ''
+            }`}
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">Export</h2>
               {hasOutput && (
@@ -876,12 +889,13 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                 <button
                   key={fmt}
                   type="button"
+                  disabled={!hasImage || isRunning || isExporting}
                   onClick={() => onChangeExportFormat(fmt)}
                   className={`py-2 text-[11px] font-mono uppercase rounded-[3px] transition-colors whitespace-nowrap ${
                     exportFormat === fmt
                       ? 'bg-[#26262c] text-[#f4f4f6] font-medium'
                       : 'text-[#8e8e98]'
-                  }`}
+                  } disabled:opacity-40`}
                 >
                   {fmt}
                 </button>
@@ -901,6 +915,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   min={0.6}
                   max={1}
                   step={0.01}
+                  disabled={!hasImage || isRunning || isExporting}
                   value={exportQuality}
                   onChange={(e) => onChangeExportQuality(parseFloat(e.target.value))}
                   className="w-full studio-slider"
@@ -912,7 +927,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
 
             <button
               type="button"
-              disabled={!hasOutput || isRunning || isExporting}
+              disabled={!hasImage || !hasOutput || isRunning || isExporting}
               onClick={onExportImage}
               className="w-full h-11 px-4 rounded-[4px] bg-[#222229] active:bg-[#2c2c35] border border-[#32323c] text-[#f4f4f6] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
             >

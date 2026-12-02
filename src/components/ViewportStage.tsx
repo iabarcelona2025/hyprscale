@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ChevronsLeftRight,
   Crop,
   Grid,
   Image as ImageIcon,
+  Maximize,
   Maximize2,
+  Redo2,
   Square,
+  Trash2,
+  Undo2,
   Upload,
-  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -18,7 +22,6 @@ import type {
   InferenceTelemetry,
   SourceImageData,
   TileRect,
-  ViewMode,
 } from '../types/upscaler';
 import { BUILTIN_SAMPLES } from '../lib/samples';
 import { SCALE_FACTOR } from '../lib/onnxEngine';
@@ -80,11 +83,16 @@ interface ViewportStageProps {
   outputRegion: CropRegion | null;
   editingCrop: boolean;
   onChangeCropOrigin: (x: number, y: number) => void;
+  onCropDragStart?: () => void;
   onSetEditingCrop: (editing: boolean) => void;
   onCancelUpscale: () => void;
   onDropFile: (file: File) => void;
   onClearImage: () => void;
   onSelectSample: (sampleId: string) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   isMobile?: boolean;
 }
 
@@ -111,11 +119,16 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   outputRegion,
   editingCrop,
   onChangeCropOrigin,
+  onCropDragStart,
   onSetEditingCrop,
   onCancelUpscale,
   onDropFile,
   onClearImage,
   onSelectSample,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   isMobile = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -126,11 +139,24 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   const [isFitMode, setIsFitMode] = useState<boolean>(true);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [splitPercent, setSplitPercent] = useState<number>(50);
-  const [viewMode, setViewMode] = useState<ViewMode>('split');
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const [beforeScaleMode, setBeforeScaleMode] = useState<BeforeScaleMode>('bicubic');
   const [showTileGrid, setShowTileGrid] = useState<boolean>(true);
   const [isDraggingStage, setIsDraggingStage] = useState<boolean>(false);
   const [stageDragOver, setStageDragOver] = useState<boolean>(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!confirmClearOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setConfirmClearOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmClearOpen]);
 
   const dragStateRef = useRef<{
     type: 'pan' | 'split' | 'crop' | null;
@@ -153,15 +179,17 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   const stageFrameRef = useRef<HTMLDivElement>(null);
 
   const isRunning = phase === 'running';
-  const showComparator = Boolean((hasOutput || isRunning) && outputRegion && !editingCrop);
+  const isResultReady = Boolean(!isRunning && phase === 'completed' && hasOutput && outputRegion);
+  const showOutputStage = Boolean((isRunning || isResultReady) && outputRegion && !editingCrop);
+  const canCompare = Boolean(isResultReady && !editingCrop);
 
   // Stage coordinate space:
-  // - Comparator mode: exact 4x output pixel dimensions (e.g. 2048x2048 or 1024x1024 for crop)
+  // - Output / active-render mode: exact 4x output pixel dimensions (e.g. 2048x2048 or 1024x1024 for crop)
   // - Source / Crop-Editor mode: original source pixel dimensions (for crisp 1:1 crop picking)
-  const stageW = showComparator
+  const stageW = showOutputStage
     ? outputRegion!.width * SCALE_FACTOR
     : sourceImage?.width ?? 0;
-  const stageH = showComparator
+  const stageH = showOutputStage
     ? outputRegion!.height * SCALE_FACTOR
     : sourceImage?.height ?? 0;
 
@@ -190,7 +218,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     if (stageW > 0 && stageH > 0) {
       applyFit();
     }
-  }, [stageW, stageH, sourceImage?.id, showComparator, applyFit]);
+  }, [stageW, stageH, sourceImage?.id, showOutputStage, applyFit]);
 
   // Also reset pan/zoom to fit whenever Quick-Test Crop is turned off
   const prevCropModeRef = useRef<boolean>(cropMode);
@@ -221,7 +249,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    if (showComparator && outputRegion) {
+    if (showOutputStage && outputRegion) {
       // Draw the source region at its native source pixel resolution;
       // CSS width/height scales it to exact 4x stageW/stageH with either bicubic (auto) or nearest (pixelated)
       // OR draw directly onto 4x canvas using imageSmoothingEnabled for consistent cross-browser Nearest vs Bicubic!
@@ -250,7 +278,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(sourceImage.canvas, 0, 0);
     }
-  }, [sourceImage, showComparator, outputRegion, beforeScaleMode]);
+  }, [sourceImage, showOutputStage, outputRegion, beforeScaleMode]);
 
   // Wheel zoom around cursor
   const handleWheel = (e: React.WheelEvent) => {
@@ -293,7 +321,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
   const handleSplitPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!canCompare || (e.pointerType === 'mouse' && e.button !== 0)) return;
     dragStateRef.current = {
       type: 'split',
       startClientX: e.clientX,
@@ -303,12 +331,14 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
       startCropX: 0,
       startCropY: 0,
     };
+    setIsDraggingSplit(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handleCropPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
     if (!cropRegion || isRunning || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    onCropDragStart?.();
     dragStateRef.current = {
       type: 'crop',
       startClientX: e.clientX,
@@ -333,6 +363,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
     }
 
     if (drag.type === 'split') {
+      if (!canCompare) return;
       const frame = stageFrameRef.current;
       if (!frame) return;
       const rect = frame.getBoundingClientRect();
@@ -355,6 +386,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   const handlePointerUp = () => {
     dragStateRef.current.type = null;
     setIsDraggingStage(false);
+    setIsDraggingSplit(false);
   };
 
   const handleZoomPreset = (presetId: (typeof ZOOM_PRESETS)[number]['id']) => {
@@ -405,29 +437,10 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
       {/* Top Inspection Toolbar (Desktop only) */}
       {!isMobile && (
       <header className="h-[48px] px-4 bg-[#16161a] border-b border-[#26262c] flex items-center justify-between gap-4 shrink-0 overflow-x-auto">
-        {/* Left Controls: Comparator View, Source Resolution & Change/Clear Image */}
+        {/* Left Controls: Comparator Scaling, Source Resolution & Image Actions */}
         <div className="flex items-center gap-3 shrink-0">
-          {showComparator ? (
+          {canCompare ? (
             <>
-              <div className="flex items-center gap-0.5 p-0.5 bg-[#101014] border border-[#26262c] rounded-[4px]">
-                {(['split', 'after', 'before'] as ViewMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setViewMode(mode)}
-                    className={`px-2.5 py-1 text-[11px] font-medium capitalize rounded-[3px] transition-colors whitespace-nowrap ${
-                      viewMode === mode
-                        ? 'bg-[#26262c] text-[#f4f4f6]'
-                        : 'text-[#8e8e98] hover:text-[#e4e4ea]'
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-
-              <div className="h-4 w-px bg-[#26262c]" aria-hidden="true" />
-
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-[#8e8e98] whitespace-nowrap">Before:</span>
                 <div className="flex items-center gap-0.5 p-0.5 bg-[#101014] border border-[#26262c] rounded-[4px]">
@@ -473,13 +486,13 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           ) : (
             <div className="flex items-center gap-2 text-[12px] text-[#8e8e98]">
               {sourceImage ? (
-                cropMode ? (
+                cropMode && !isRunning ? (
                   <>
                     <Crop className="w-3.5 h-3.5 text-[#8cc71a]" />
                     <span className="text-[#f4f4f6] font-medium whitespace-nowrap">
                       Drag reticle to position test crop
                     </span>
-                    {hasOutput && (
+                    {isResultReady && (
                       <button
                         type="button"
                         onClick={() => onSetEditingCrop(false)}
@@ -505,7 +518,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
             </div>
           )}
 
-          {sourceImage && (
+          {sourceImage ? (
             <>
               <div className="h-4 w-px bg-[#26262c]" aria-hidden="true" />
 
@@ -530,12 +543,61 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 <button
                   type="button"
                   disabled={isRunning || isLoadingImage}
-                  onClick={onClearImage}
+                  onClick={() => setConfirmClearOpen(true)}
                   aria-label="Clear loaded image"
-                  className="h-7 px-2 rounded-[4px] border border-[#26262c] bg-[#101014] hover:border-[#e5484d]/50 text-[#8e8e98] hover:text-[#ff8a8e] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e5484d]"
+                  title="Clear loaded image"
+                  className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] hover:border-[#e5484d]/50 text-[#8e8e98] hover:text-[#ff8a8e] inline-flex items-center justify-center transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#e5484d]"
                 >
-                  <X className="w-3 h-3 shrink-0" />
-                  Clear
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                <div className="h-4 w-px bg-[#26262c] mx-0.5" aria-hidden="true" />
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={!canUndo || isRunning || isLoadingImage}
+                    onClick={onUndo}
+                    aria-label="Undo"
+                    title="Undo (Ctrl+Z)"
+                    className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+                  >
+                    <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canRedo || isRunning || isLoadingImage}
+                    onClick={onRedo}
+                    aria-label="Redo"
+                    title="Redo (Ctrl+Shift+Z)"
+                    className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+                  >
+                    <Redo2 className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="h-4 w-px bg-[#26262c]" aria-hidden="true" />
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={!canUndo || isRunning || isLoadingImage}
+                  onClick={onUndo}
+                  aria-label="Undo"
+                  title="Undo (Ctrl+Z)"
+                  className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+                >
+                  <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!canRedo || isRunning || isLoadingImage}
+                  onClick={onRedo}
+                  aria-label="Redo"
+                  title="Redo (Ctrl+Shift+Z)"
+                  className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] hover:text-[#f4f4f6] hover:border-[#3a3a46] inline-flex items-center justify-center transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+                >
+                  <Redo2 className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </div>
             </>
@@ -544,19 +606,19 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
 
         {/* Right Controls: Tile Grid & Zoom Presets */}
         <div className="flex items-center gap-2 shrink-0">
-          {showComparator && tiles.length > 0 && (
+          {showOutputStage && tiles.length > 0 && (
             <button
               type="button"
               onClick={() => setShowTileGrid((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-[4px] border transition-colors whitespace-nowrap ${
+              aria-label="Toggle live tile grid overlay"
+              title="Toggle live tile grid overlay"
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-[4px] border transition-colors ${
                 showTileGrid
                   ? 'bg-[#26262c] text-[#f4f4f6] border-[#383844]'
                   : 'bg-transparent text-[#8e8e98] border-[#26262c] hover:text-[#e4e4ea]'
               }`}
-              title="Toggle live tile grid overlay"
             >
-              <Grid className="w-3 h-3" />
-              Tiles
+              <Grid className="w-3.5 h-3.5" />
             </button>
           )}
 
@@ -566,19 +628,22 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 preset.id === 'fit'
                   ? isFitMode
                   : !isFitMode && Math.abs(zoom - parseFloat(preset.id)) < 0.02;
+              const isFitPreset = preset.id === 'fit';
               return (
                 <button
                   key={preset.id}
                   type="button"
                   disabled={!sourceImage}
                   onClick={() => handleZoomPreset(preset.id)}
-                  className={`px-2 py-1 text-[11px] font-mono tabular-nums rounded-[3px] transition-colors whitespace-nowrap disabled:opacity-35 ${
+                  aria-label={isFitPreset ? 'Fit to screen' : `Zoom ${preset.label}`}
+                  title={isFitPreset ? 'Fit to screen' : `Zoom ${preset.label}`}
+                  className={`px-2 py-1 text-[11px] font-mono tabular-nums rounded-[3px] inline-flex items-center justify-center transition-colors whitespace-nowrap disabled:opacity-35 ${
                     active
                       ? 'bg-[#26262c] text-[#f4f4f6]'
                       : 'text-[#8e8e98] hover:text-[#e4e4ea]'
                   }`}
                 >
-                  {preset.label}
+                  {isFitPreset ? <Maximize className="w-3.5 h-3.5" /> : preset.label}
                 </button>
               );
             })}
@@ -611,35 +676,63 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
       </header>
       )}
 
-      {/* Mobile Compact Loaded-Image Top Bar */}
-      {isMobile && sourceImage && (
+      {/* Mobile Compact Loaded-Image / History Top Bar */}
+      {isMobile && (sourceImage || canUndo || canRedo) && (
         <div className="px-3 py-2 bg-[#16161a]/95 border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0">
-          <span className="text-[11px] font-mono tabular-nums text-[#8e8e98] truncate">
-            {sourceImage.width}×{sourceImage.height} →{' '}
-            <span className="text-[#8cc71a] font-medium">
-              {sourceImage.width * SCALE_FACTOR}×{sourceImage.height * SCALE_FACTOR}
+          {sourceImage ? (
+            <span className="text-[11px] font-mono tabular-nums text-[#8e8e98] truncate">
+              {sourceImage.width}×{sourceImage.height} →{' '}
+              <span className="text-[#8cc71a] font-medium">
+                {sourceImage.width * SCALE_FACTOR}×{sourceImage.height * SCALE_FACTOR}
+              </span>
             </span>
-          </span>
+          ) : (
+            <span className="text-[11px] text-[#8e8e98] truncate">Canvas empty</span>
+          )}
           <div className="flex items-center gap-1.5 shrink-0">
+            {sourceImage && (
+              <>
+                <button
+                  type="button"
+                  data-tour="upload-fallback"
+                  disabled={isRunning || isLoadingImage}
+                  onClick={() => stageFileInputRef.current?.click()}
+                  className="h-7 px-2.5 rounded-[4px] bg-[#1f1f26] border border-[#32323a] active:border-[#8cc71a] text-[#e4e4e7] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40"
+                >
+                  <Upload className="w-3 h-3 shrink-0" />
+                  Change
+                </button>
+                <button
+                  type="button"
+                  disabled={isRunning || isLoadingImage}
+                  onClick={() => setConfirmClearOpen(true)}
+                  aria-label="Clear loaded image"
+                  title="Clear loaded image"
+                  className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] active:border-[#e5484d]/50 text-[#8e8e98] active:text-[#ff8a8e] inline-flex items-center justify-center transition-colors disabled:opacity-40"
+                >
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              </>
+            )}
             <button
               type="button"
-              data-tour="upload-fallback"
-              disabled={isRunning || isLoadingImage}
-              onClick={() => stageFileInputRef.current?.click()}
-              className="h-7 px-2.5 rounded-[4px] bg-[#1f1f26] border border-[#32323a] active:border-[#8cc71a] text-[#e4e4e7] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40"
+              disabled={!canUndo || isRunning || isLoadingImage}
+              onClick={onUndo}
+              aria-label="Undo"
+              title="Undo"
+              className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] active:text-[#f4f4f6] inline-flex items-center justify-center transition-colors disabled:opacity-35"
             >
-              <Upload className="w-3 h-3 shrink-0" />
-              Change
+              <Undo2 className="w-3.5 h-3.5 shrink-0" />
             </button>
             <button
               type="button"
-              disabled={isRunning || isLoadingImage}
-              onClick={onClearImage}
-              aria-label="Clear loaded image"
-              className="h-7 px-2 rounded-[4px] border border-[#26262c] bg-[#101014] active:border-[#e5484d]/50 text-[#8e8e98] active:text-[#ff8a8e] text-[11px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-40"
+              disabled={!canRedo || isRunning || isLoadingImage}
+              onClick={onRedo}
+              aria-label="Redo"
+              title="Redo"
+              className="w-7 h-7 rounded-[4px] border border-[#26262c] bg-[#101014] text-[#c5c5cf] active:text-[#f4f4f6] inline-flex items-center justify-center transition-colors disabled:opacity-35"
             >
-              <X className="w-3 h-3 shrink-0" />
-              Clear
+              <Redo2 className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
@@ -886,32 +979,28 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 ref={beforeCanvasRef}
                 style={{
                   imageRendering:
-                    showComparator && beforeScaleMode === 'nearest' ? 'pixelated' : 'auto',
+                    canCompare && beforeScaleMode === 'nearest' ? 'pixelated' : 'auto',
                 }}
-                className={`absolute inset-0 w-full h-full block ${
-                  showComparator && viewMode === 'after' ? 'opacity-0' : 'opacity-100'
-                }`}
+                className="absolute inset-0 w-full h-full block opacity-100"
               />
 
               {/* Layer 2: After 4x Output Canvas (mounted persistently so inference writes directly to it) */}
               <canvas
                 ref={outputCanvasRef}
                 style={{
-                  clipPath:
-                    showComparator && viewMode === 'split'
-                      ? `inset(0 0 0 ${splitPercent}%)`
-                      : undefined,
+                  clipPath: canCompare ? `inset(0 0 0 ${splitPercent}%)` : undefined,
+                  transition: isDraggingSplit
+                    ? 'opacity 200ms'
+                    : 'opacity 200ms, clip-path 180ms ease-out',
                   imageRendering: zoom >= 2 ? 'pixelated' : 'auto',
                 }}
                 className={`absolute inset-0 w-full h-full block ${
-                  !showComparator || viewMode === 'before'
-                    ? 'opacity-0 pointer-events-none'
-                    : 'opacity-100'
+                  !canCompare ? 'opacity-0 pointer-events-none' : 'opacity-100'
                 }`}
               />
 
               {/* Layer 3: Live Tile Progress Overlay */}
-              {showComparator && showTileGrid && tiles.length > 0 && viewMode !== 'before' && (
+              {showOutputStage && showTileGrid && tiles.length > 0 && (!canCompare || splitPercent < 99.5) && (
                 <svg
                   viewBox={`0 0 ${stageW} ${stageH}`}
                   className="absolute inset-0 w-full h-full pointer-events-none"
@@ -971,11 +1060,11 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
               )}
 
               {/* Layer 4: Draggable Quick-Test Crop Reticle (Source / Crop-Editor Mode) */}
-              {!showComparator && cropMode && cropRegion && (
+              {!showOutputStage && cropMode && cropRegion && (
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div
                     role="slider"
-                    aria-label="Draggable Quick-Test Crop region"
+                    aria-label="Draggable Sample crop region"
                     aria-valuetext={`${cropRegion.width} by ${cropRegion.height} at x ${cropRegion.x}, y ${cropRegion.y}`}
                     onPointerDown={handleCropPointerDown}
                     style={{
@@ -1011,12 +1100,15 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 </div>
               )}
 
-              {/* Layer 5: Split-Screen Vertical Divider */}
-              {showComparator && viewMode === 'split' && (
+              {/* Layer 5: Split-Screen Vertical Divider (only visible once upscaling completes) */}
+              {canCompare && (
                 <div
                   onPointerDown={handleSplitPointerDown}
-                  style={{ left: `${splitPercent}%` }}
-                  className={`absolute top-0 bottom-0 -translate-x-1/2 cursor-ew-resize z-20 flex items-center justify-center touch-none ${
+                  style={{
+                    left: `${splitPercent}%`,
+                    transition: isDraggingSplit ? 'none' : 'left 180ms ease-out',
+                  }}
+                  className={`comparator-reveal absolute top-0 bottom-0 -translate-x-1/2 cursor-ew-resize z-20 flex items-center justify-center touch-none ${
                     isMobile ? 'w-11' : 'w-6'
                   }`}
                 >
@@ -1082,7 +1174,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                           <span>Elapsed {formatHudSeconds(telemetry.elapsedMs)}</span>
                           <span aria-hidden="true">·</span>
                           <span>
-                            ETA{' '}
+                            Estimated{' '}
                             {telemetry.completedTiles > 0
                               ? formatHudSeconds(telemetry.etaMs)
                               : 'Estimating...'}
@@ -1113,60 +1205,48 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
           </div>
         )}
 
-        {/* Quiet Floating Split Corner Labels (Viewport-anchored, never scaled) */}
-        {sourceImage && showComparator && (() => {
-          const beforeWeight =
-            viewMode === 'split'
-              ? Math.max(0, Math.min(1, splitPercent / 100))
-              : viewMode === 'before'
-                ? 1
-                : 0;
-          const afterWeight =
-            viewMode === 'split' ? 1 - beforeWeight : viewMode === 'after' ? 1 : 0;
+        {/* Interactive Floating Before / After Toggle Buttons (Viewport-anchored, only visible once upscaling completes) */}
+        {sourceImage && canCompare && (() => {
+          const beforeWeight = Math.max(0, Math.min(1, splitPercent / 100));
+          const afterWeight = 1 - beforeWeight;
+          const isFullBefore = splitPercent >= 99.5;
+          const isFullAfter = splitPercent <= 0.5;
 
           return (
             <>
-              {viewMode !== 'after' && (
-                <div
-                  style={getComparatorBadgeStyle(beforeWeight)}
-                  className="absolute top-3 left-3 z-10 px-2 py-1 rounded-[3px] border text-[11px] font-mono pointer-events-none"
-                >
-                  Before
-                </div>
-              )}
-              {viewMode !== 'before' && (
-                <div
-                  style={getComparatorBadgeStyle(afterWeight)}
-                  className="absolute top-3 right-3 z-10 px-2 py-1 rounded-[3px] border text-[11px] font-mono pointer-events-none"
-                >
-                  After
-                </div>
-              )}
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setSplitPercent(isFullBefore ? 50 : 100)}
+                aria-pressed={isFullBefore}
+                aria-label={isFullBefore ? 'Return to split comparison' : 'Show original Before image'}
+                title={isFullBefore ? 'Click to return to split comparison' : 'Show original Before image'}
+                style={getComparatorBadgeStyle(beforeWeight)}
+                className="comparator-reveal absolute top-3 left-3 z-20 px-2.5 py-1 rounded-[4px] border text-[11px] font-mono cursor-pointer select-none transition-[transform,filter] duration-150 hover:brightness-115 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+              >
+                Before
+              </button>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setSplitPercent(isFullAfter ? 50 : 0)}
+                aria-pressed={isFullAfter}
+                aria-label={isFullAfter ? 'Return to split comparison' : 'Show 4× upscaled After image'}
+                title={isFullAfter ? 'Click to return to split comparison' : 'Show 4× upscaled After image'}
+                style={getComparatorBadgeStyle(afterWeight)}
+                className="comparator-reveal absolute top-3 right-3 z-20 px-2.5 py-1 rounded-[4px] border text-[11px] font-mono cursor-pointer select-none transition-[transform,filter] duration-150 hover:brightness-115 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+              >
+                After
+              </button>
             </>
           );
         })()}
         {/* Mobile Floating Comparator Controls (Bottom of Stage) */}
-        {isMobile && sourceImage && showComparator && !isRunning && (
+        {isMobile && sourceImage && canCompare && (
           <div
             onPointerDown={(e) => e.stopPropagation()}
             className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-16px)] flex items-center gap-1.5 px-1.5 py-1 rounded-[6px] bg-[#16161a]/92 backdrop-blur-md border border-[#2c2c35] shadow-[0_8px_24px_rgba(0,0,0,0.65)] overflow-x-auto"
           >
-            <div className="flex items-center gap-0.5 p-0.5 bg-[#101014] border border-[#26262c] rounded-[4px] shrink-0">
-              {(['split', 'after', 'before'] as ViewMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setViewMode(mode)}
-                  className={`px-2 py-1 text-[11px] font-medium capitalize rounded-[3px] transition-colors whitespace-nowrap ${
-                    viewMode === mode
-                      ? 'bg-[#26262c] text-[#f4f4f6]'
-                      : 'text-[#8e8e98]'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
 
             <button
               type="button"
@@ -1181,9 +1261,11 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
             <button
               type="button"
               onClick={applyFit}
-              className="px-2 py-1 text-[10.5px] font-mono rounded-[4px] bg-[#101014] border border-[#26262c] text-[#c5c5cf] whitespace-nowrap shrink-0"
+              aria-label="Fit to screen"
+              title="Fit to screen"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-[4px] bg-[#101014] border border-[#26262c] text-[#c5c5cf] shrink-0"
             >
-              Fit
+              <Maximize className="w-3.5 h-3.5" />
             </button>
 
             {cropMode && (
@@ -1200,7 +1282,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         )}
 
         {/* Mobile Floating Crop Reticle Hint */}
-        {isMobile && sourceImage && cropMode && !showComparator && !isRunning && (
+        {isMobile && sourceImage && cropMode && !showOutputStage && !isRunning && (
           <div
             onPointerDown={(e) => e.stopPropagation()}
             className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#16161a]/92 backdrop-blur-md border border-[#2c2c35] shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
@@ -1209,7 +1291,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
             <span className="text-[11px] text-[#f4f4f6] whitespace-nowrap">
               Drag box to position crop
             </span>
-            {hasOutput && (
+            {isResultReady && (
               <button
                 type="button"
                 onClick={() => onSetEditingCrop(false)}
@@ -1230,12 +1312,65 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
         </span>
         {sourceImage && (
           <span className="font-mono tabular-nums text-[#8e8e98] whitespace-nowrap shrink-0">
-            {showComparator && outputRegion
+            {showOutputStage && outputRegion
               ? `Output ${outputRegion.width * SCALE_FACTOR} × ${outputRegion.height * SCALE_FACTOR} px`
               : `Source ${sourceImage.width} × ${sourceImage.height} px`}
           </span>
         )}
       </footer>
+      )}
+      {/* Clear Canvas Confirmation Dialog */}
+      {confirmClearOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-canvas-dialog-title"
+          onClick={() => setConfirmClearOpen(false)}
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[rgba(8,8,10,0.72)] backdrop-blur-[2px] select-none"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="tour-card-enter w-full max-w-[360px] rounded-[10px] bg-[#24252c] border border-[#3e414d] shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-5 space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-[7px] bg-[#e5484d]/12 border border-[#e5484d]/30 flex items-center justify-center shrink-0 mt-0.5">
+                <AlertTriangle className="w-4 h-4 text-[#ff8a8e]" />
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <h3
+                  id="clear-canvas-dialog-title"
+                  className="text-[14.5px] font-semibold text-[#f4f4f6] leading-snug"
+                >
+                  Clear image from canvas?
+                </h3>
+                <p className="text-[12.5px] leading-relaxed text-[#cfd2dc]">
+                  This will remove the current image and any upscaled output from the canvas. Are
+                  you sure you want to continue?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(false)}
+                className="h-8 px-3.5 rounded-[5px] bg-transparent hover:bg-[#32343e] border border-[#454854] text-[12px] font-medium text-[#d4d6de] hover:text-[#f4f4f6] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmClearOpen(false);
+                  onClearImage();
+                }}
+                className="h-8 px-3.5 rounded-[5px] bg-[#e5484d] hover:bg-[#f0565b] active:bg-[#cc3d42] text-[#ffffff] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5484d] focus-visible:ring-offset-1 focus-visible:ring-offset-[#24252c]"
+              >
+                Clear Image
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );

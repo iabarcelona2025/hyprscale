@@ -80,6 +80,38 @@ const EMPTY_DOWNLOAD_STATE: ModelDownloadState = {
   totalBytes: null,
 };
 
+const MAX_HISTORY_ENTRIES = 20;
+
+interface StudioSnapshot {
+  sourceImage: SourceImageData | null;
+  cropMode: boolean;
+  cropSize: CropSize;
+  cropRegion: CropRegion | null;
+  editingCrop: boolean;
+  tileSize: TileSize;
+  overlap: TileOverlap;
+  hasOutput: boolean;
+  outputRegion: CropRegion | null;
+  outputWasCropped: boolean;
+  outputBitmap: HTMLCanvasElement | null;
+  tiles: TileRect[];
+  phase: InferencePhase;
+  telemetry: InferenceTelemetry;
+  exportFormat: ExportFormat;
+  exportQuality: number;
+}
+
+function cloneCanvasBitmap(canvas: HTMLCanvasElement | null): HTMLCanvasElement | null {
+  if (!canvas || canvas.width <= 0 || canvas.height <= 0) return null;
+  const copy = document.createElement('canvas');
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const ctx = copy.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(canvas, 0, 0);
+  return copy;
+}
+
 export default function App() {
   // ONNX session & raw model bytes refs
   const sessionRef = useRef<ort.InferenceSession | null>(null);
@@ -138,6 +170,171 @@ export default function App() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [exportQuality, setExportQuality] = useState<number>(1);
   const [isExporting, setIsExporting] = useState(false);
+
+  // Undo / Redo history stacks
+  const [undoStack, setUndoStack] = useState<StudioSnapshot[]>([]);
+  const [redoStack, setRedoStack] = useState<StudioSnapshot[]>([]);
+
+  const latestStateRef = useRef({
+    sourceImage,
+    cropMode,
+    cropSize,
+    cropRegion,
+    editingCrop,
+    tileSize,
+    overlap,
+    hasOutput,
+    outputRegion,
+    outputWasCropped,
+    tiles,
+    phase,
+    telemetry,
+    exportFormat,
+    exportQuality,
+  });
+  latestStateRef.current = {
+    sourceImage,
+    cropMode,
+    cropSize,
+    cropRegion,
+    editingCrop,
+    tileSize,
+    overlap,
+    hasOutput,
+    outputRegion,
+    outputWasCropped,
+    tiles,
+    phase,
+    telemetry,
+    exportFormat,
+    exportQuality,
+  };
+
+  const captureSnapshot = useCallback((): StudioSnapshot => {
+    const s = latestStateRef.current;
+    return {
+      sourceImage: s.sourceImage,
+      cropMode: s.cropMode,
+      cropSize: s.cropSize,
+      cropRegion: s.cropRegion ? { ...s.cropRegion } : null,
+      editingCrop: s.editingCrop,
+      tileSize: s.tileSize,
+      overlap: s.overlap,
+      hasOutput: s.hasOutput,
+      outputRegion: s.outputRegion ? { ...s.outputRegion } : null,
+      outputWasCropped: s.outputWasCropped,
+      outputBitmap: s.hasOutput ? cloneCanvasBitmap(outputCanvasRef.current) : null,
+      tiles: s.tiles.map((t) => ({ ...t })),
+      phase: s.phase === 'running' ? 'idle' : s.phase,
+      telemetry: { ...s.telemetry },
+      exportFormat: s.exportFormat,
+      exportQuality: s.exportQuality,
+    };
+  }, []);
+
+  const pushUndoSnapshot = useCallback((snapshot?: StudioSnapshot) => {
+    const entry = snapshot ?? captureSnapshot();
+    setUndoStack((prev) => [...prev.slice(-(MAX_HISTORY_ENTRIES - 1)), entry]);
+    setRedoStack([]);
+  }, [captureSnapshot]);
+
+  const restoreSnapshot = useCallback((snapshot: StudioSnapshot) => {
+    setSourceImage(snapshot.sourceImage);
+    setCropMode(snapshot.cropMode);
+    setCropSize(snapshot.cropSize);
+    setCropRegion(snapshot.cropRegion ? { ...snapshot.cropRegion } : null);
+    setEditingCrop(snapshot.editingCrop);
+    setTileSize(snapshot.tileSize);
+    setOverlap(snapshot.overlap);
+    setHasOutput(snapshot.hasOutput);
+    setOutputRegion(snapshot.outputRegion ? { ...snapshot.outputRegion } : null);
+    setOutputWasCropped(snapshot.outputWasCropped);
+    setTiles(snapshot.tiles.map((t) => ({ ...t })));
+    setPhase(snapshot.phase);
+    setTelemetry({ ...snapshot.telemetry });
+    setStatusText(null);
+    setEngineError(null);
+    setExportFormat(snapshot.exportFormat);
+    setExportQuality(snapshot.exportQuality);
+
+    const outCanvas = outputCanvasRef.current;
+    if (outCanvas) {
+      if (snapshot.hasOutput && snapshot.outputBitmap) {
+        outCanvas.width = snapshot.outputBitmap.width;
+        outCanvas.height = snapshot.outputBitmap.height;
+        const ctx = outCanvas.getContext('2d');
+        ctx?.clearRect(0, 0, outCanvas.width, outCanvas.height);
+        ctx?.drawImage(snapshot.outputBitmap, 0, 0);
+      } else {
+        const ctx = outCanvas.getContext('2d');
+        ctx?.clearRect(0, 0, outCanvas.width, outCanvas.height);
+        outCanvas.width = 0;
+        outCanvas.height = 0;
+      }
+    }
+    setOutputVersion((v) => v + 1);
+  }, []);
+
+  const undoStackRef = useRef<StudioSnapshot[]>(undoStack);
+  const redoStackRef = useRef<StudioSnapshot[]>(redoStack);
+  undoStackRef.current = undoStack;
+  redoStackRef.current = redoStack;
+
+  const handleUndo = useCallback(() => {
+    if (latestStateRef.current.phase === 'running' || isLoadingImage) return;
+    const prevUndo = undoStackRef.current;
+    if (prevUndo.length === 0) return;
+    const target = prevUndo[prevUndo.length - 1];
+    const current = captureSnapshot();
+    const nextUndo = prevUndo.slice(0, -1);
+    const nextRedo = [...redoStackRef.current.slice(-(MAX_HISTORY_ENTRIES - 1)), current];
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = nextRedo;
+    setUndoStack(nextUndo);
+    setRedoStack(nextRedo);
+    restoreSnapshot(target);
+  }, [captureSnapshot, restoreSnapshot, isLoadingImage]);
+
+  const handleRedo = useCallback(() => {
+    if (latestStateRef.current.phase === 'running' || isLoadingImage) return;
+    const prevRedo = redoStackRef.current;
+    if (prevRedo.length === 0) return;
+    const target = prevRedo[prevRedo.length - 1];
+    const current = captureSnapshot();
+    const nextRedo = prevRedo.slice(0, -1);
+    const nextUndo = [...undoStackRef.current.slice(-(MAX_HISTORY_ENTRIES - 1)), current];
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = nextRedo;
+    setRedoStack(nextRedo);
+    setUndoStack(nextUndo);
+    restoreSnapshot(target);
+  }, [captureSnapshot, restoreSnapshot, isLoadingImage]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
 
   const stopElapsedTimer = useCallback(() => {
     if (elapsedTimerRef.current !== null) {
@@ -396,6 +593,7 @@ export default function App() {
   // Apply newly decoded source image
   const applyNewSourceImage = useCallback(
     (img: SourceImageData) => {
+      pushUndoSnapshot();
       setSourceImage(img);
       setCropRegion(computeCenteredCrop(img.width, img.height, cropSize));
       setHasOutput(false);
@@ -407,7 +605,7 @@ export default function App() {
       setEngineError(null);
       setEditingCrop(cropMode);
     },
-    [cropSize, cropMode]
+    [cropSize, cropMode, pushUndoSnapshot]
   );
 
   const handleSelectImageFile = useCallback(
@@ -440,6 +638,7 @@ export default function App() {
   );
 
   const handleClearImage = useCallback(() => {
+    pushUndoSnapshot();
     setSourceImage(null);
     setCropRegion(null);
     setHasOutput(false);
@@ -451,7 +650,16 @@ export default function App() {
     setStatusText(null);
     setEngineError(null);
     setEditingCrop(false);
-  }, []);
+
+    const outCanvas = outputCanvasRef.current;
+    if (outCanvas) {
+      const ctx = outCanvas.getContext('2d');
+      ctx?.clearRect(0, 0, outCanvas.width, outCanvas.height);
+      outCanvas.width = 0;
+      outCanvas.height = 0;
+    }
+    setOutputVersion((v) => v + 1);
+  }, [pushUndoSnapshot]);
 
   const handleSelectSample = useCallback(
     async (sampleId: string) => {
@@ -475,9 +683,37 @@ export default function App() {
     [applyNewSourceImage]
   );
 
-  // Crop mode handlers
+  // Crop mode & inference settings handlers (recorded in Undo/Redo history)
+  const handleChangeTileSize = useCallback(
+    (nextSize: TileSize) => {
+      if (nextSize === tileSize) return;
+      pushUndoSnapshot();
+      setTileSize(nextSize);
+    },
+    [tileSize, pushUndoSnapshot]
+  );
+
+  const handleChangeOverlap = useCallback(
+    (nextOverlap: TileOverlap) => {
+      if (nextOverlap === overlap) return;
+      pushUndoSnapshot();
+      setOverlap(nextOverlap);
+    },
+    [overlap, pushUndoSnapshot]
+  );
+
+  const handleChangeExportFormat = useCallback(
+    (nextFormat: ExportFormat) => {
+      if (nextFormat === exportFormat) return;
+      pushUndoSnapshot();
+      setExportFormat(nextFormat);
+    },
+    [exportFormat, pushUndoSnapshot]
+  );
+
   const handleToggleCropMode = useCallback(
     (enabled: boolean) => {
+      pushUndoSnapshot();
       setCropMode(enabled);
       if (enabled && sourceImage) {
         setCropRegion((prev) => prev ?? computeCenteredCrop(sourceImage.width, sourceImage.height, cropSize));
@@ -515,11 +751,13 @@ export default function App() {
         }
       }
     },
-    [sourceImage, cropSize, outputWasCropped, outputRegion]
+    [sourceImage, cropSize, outputWasCropped, outputRegion, pushUndoSnapshot]
   );
 
   const handleChangeCropSize = useCallback(
     (nextSize: CropSize) => {
+      if (nextSize === cropSize) return;
+      pushUndoSnapshot();
       setCropSize(nextSize);
       if (!sourceImage) return;
       setCropRegion((prev) => {
@@ -540,14 +778,19 @@ export default function App() {
         };
       });
     },
-    [sourceImage]
+    [sourceImage, cropSize, pushUndoSnapshot]
   );
 
   const handleCenterCrop = useCallback(() => {
     if (!sourceImage) return;
+    pushUndoSnapshot();
     setCropRegion(computeCenteredCrop(sourceImage.width, sourceImage.height, cropSize));
     setEditingCrop(true);
-  }, [sourceImage, cropSize]);
+  }, [sourceImage, cropSize, pushUndoSnapshot]);
+
+  const handleCropDragStart = useCallback(() => {
+    pushUndoSnapshot();
+  }, [pushUndoSnapshot]);
 
   const handleChangeCropOrigin = useCallback((x: number, y: number) => {
     setCropRegion((prev) => (prev ? { ...prev, x, y } : null));
@@ -570,6 +813,7 @@ export default function App() {
     const outCanvas = outputCanvasRef.current;
     if (!session || !sourceImage || !outCanvas) return;
 
+    const preUpscaleSnapshot = captureSnapshot();
     const isQuickCrop = Boolean(cropMode && cropRegion);
     const targetRegion: CropRegion = isQuickCrop
       ? { ...cropRegion! }
@@ -776,6 +1020,9 @@ export default function App() {
         elapsedMs: performance.now() - runStartMs,
         etaMs: 0,
       }));
+      if (!result.cancelled) {
+        pushUndoSnapshot(preUpscaleSnapshot);
+      }
       setPhase(result.cancelled ? 'cancelled' : 'completed');
     } catch (err) {
       stopIntraTileTimer();
@@ -788,7 +1035,7 @@ export default function App() {
       stopIntraTileTimer();
       abortControllerRef.current = null;
     }
-  }, [sourceImage, cropMode, cropRegion, tileSize, overlap, stopElapsedTimer, stopIntraTileTimer]);
+  }, [sourceImage, cropMode, cropRegion, tileSize, overlap, stopElapsedTimer, stopIntraTileTimer, captureSnapshot, pushUndoSnapshot]);
 
   const handleCancelUpscale = useCallback(() => {
     stopIntraTileTimer();
@@ -1049,11 +1296,16 @@ export default function App() {
               outputRegion={outputRegion}
               editingCrop={editingCrop}
               onChangeCropOrigin={handleChangeCropOrigin}
+              onCropDragStart={handleCropDragStart}
               onSetEditingCrop={setEditingCrop}
               onCancelUpscale={handleCancelUpscale}
               onDropFile={handleSelectImageFile}
               onClearImage={handleClearImage}
               onSelectSample={handleSelectSample}
+              canUndo={undoStack.length > 0}
+              canRedo={redoStack.length > 0}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
             />
           </div>
         </div>
@@ -1141,8 +1393,8 @@ export default function App() {
           cropSize={cropSize}
           cropRegion={cropRegion}
           estimatedTileCount={estimatedTileCount}
-          onChangeTileSize={setTileSize}
-          onChangeOverlap={setOverlap}
+          onChangeTileSize={handleChangeTileSize}
+          onChangeOverlap={handleChangeOverlap}
           onToggleCropMode={handleToggleCropMode}
           onChangeCropSize={handleChangeCropSize}
           onCenterCrop={handleCenterCrop}
@@ -1156,7 +1408,7 @@ export default function App() {
           exportFormat={exportFormat}
           exportQuality={exportQuality}
           isExporting={isExporting}
-          onChangeExportFormat={setExportFormat}
+          onChangeExportFormat={handleChangeExportFormat}
           onChangeExportQuality={setExportQuality}
           onExportImage={handleExportImage}
         />
@@ -1194,8 +1446,8 @@ export default function App() {
         cropSize={cropSize}
         cropRegion={cropRegion}
         estimatedTileCount={estimatedTileCount}
-        onChangeTileSize={setTileSize}
-        onChangeOverlap={setOverlap}
+        onChangeTileSize={handleChangeTileSize}
+        onChangeOverlap={handleChangeOverlap}
         onToggleCropMode={handleToggleCropMode}
         onChangeCropSize={handleChangeCropSize}
         onCenterCrop={handleCenterCrop}
@@ -1211,7 +1463,7 @@ export default function App() {
         exportFormat={exportFormat}
         exportQuality={exportQuality}
         isExporting={isExporting}
-        onChangeExportFormat={setExportFormat}
+        onChangeExportFormat={handleChangeExportFormat}
         onChangeExportQuality={setExportQuality}
         onExportImage={handleExportImage}
       />
@@ -1240,11 +1492,16 @@ export default function App() {
             outputRegion={outputRegion}
             editingCrop={editingCrop}
             onChangeCropOrigin={handleChangeCropOrigin}
+            onCropDragStart={handleCropDragStart}
             onSetEditingCrop={setEditingCrop}
             onCancelUpscale={handleCancelUpscale}
             onDropFile={handleSelectImageFile}
             onClearImage={handleClearImage}
             onSelectSample={handleSelectSample}
+            canUndo={undoStack.length > 0}
+            canRedo={redoStack.length > 0}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
           />
         </div>
 
