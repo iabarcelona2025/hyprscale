@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -133,6 +133,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   onChangeExportQuality,
   onExportImage,
 }) => {
+  const [centerSpinCount, setCenterSpinCount] = useState(0);
   const isRunning = phase === 'running';
   const isDownloading = downloadState.active;
   const hasImage = Boolean(sourceImage);
@@ -499,12 +500,18 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 <button
                   type="button"
                   disabled={isRunning || !hasImage}
-                  onClick={onCenterCrop}
+                  onClick={() => {
+                    setCenterSpinCount((c) => c + 1);
+                    onCenterCrop();
+                  }}
                   aria-label="Center sample crop"
                   title="Center sample crop"
-                  className="p-1 rounded-[3px] inline-flex items-center justify-center text-[#8e8e98] hover:text-[#f4f4f6] transition-colors disabled:opacity-40"
+                  className="p-1 rounded-[3px] inline-flex items-center justify-center text-[#8e8e98] hover:text-[#f4f4f6] active:scale-90 transition-colors disabled:opacity-40"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw
+                    key={centerSpinCount}
+                    className={`w-3.5 h-3.5 ${centerSpinCount > 0 ? 'animate-ccw-spin-once' : ''}`}
+                  />
                 </button>
               )}
             </div>

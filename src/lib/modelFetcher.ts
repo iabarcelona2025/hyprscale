@@ -3,6 +3,9 @@ export const DEFAULT_MODEL_URL =
 
 export const DEFAULT_MODEL_FILENAME = '4x-nomos2-hq-atd-fp32.onnx';
 
+// Real byte size fallback (~141 MB) used only when CDN CORS strips Content-Length
+export const EXPECTED_MODEL_SIZE_BYTES = 147_849_216;
+
 export interface FetchModelResult {
   buffer: ArrayBuffer;
   sizeBytes: number;
@@ -11,7 +14,7 @@ export interface FetchModelResult {
 export type DownloadProgressCallback = (downloadedBytes: number, totalBytes: number | null) => void;
 
 /**
- * Streams a remote ONNX model via fetch() with incremental progress reporting
+ * Streams a remote ONNX model via fetch() with real incremental byte progress reporting
  * and memory-efficient contiguous ArrayBuffer assembly.
  */
 export async function fetchModelWithProgress(
@@ -31,13 +34,14 @@ export async function fetchModelWithProgress(
 
   const contentLengthHeader = response.headers.get('content-length');
   const parsedLength = contentLengthHeader ? parseInt(contentLengthHeader, 10) : NaN;
-  const totalBytes = Number.isFinite(parsedLength) && parsedLength > 0 ? parsedLength : null;
+  const exactTotalBytes = Number.isFinite(parsedLength) && parsedLength > 0 ? parsedLength : null;
+  const fallbackTotalBytes = exactTotalBytes ?? EXPECTED_MODEL_SIZE_BYTES;
 
-  onProgress(0, totalBytes);
+  onProgress(0, fallbackTotalBytes);
 
   if (!response.body) {
     const buffer = await response.arrayBuffer();
-    onProgress(buffer.byteLength, totalBytes ?? buffer.byteLength);
+    onProgress(buffer.byteLength, exactTotalBytes ?? buffer.byteLength);
     return { buffer, sizeBytes: buffer.byteLength };
   }
 
@@ -46,7 +50,7 @@ export async function fetchModelWithProgress(
   let lastProgressEmit = 0;
 
   // Pre-allocate exact buffer when Content-Length is known to avoid peak RAM duplication
-  let preallocated: Uint8Array | null = totalBytes ? new Uint8Array(totalBytes) : null;
+  let preallocated: Uint8Array | null = exactTotalBytes ? new Uint8Array(exactTotalBytes) : null;
   const overflowChunks: Uint8Array[] = [];
 
   try {
@@ -73,16 +77,19 @@ export async function fetchModelWithProgress(
       receivedBytes += value.byteLength;
 
       const now = performance.now();
-      if (now - lastProgressEmit >= 75) {
+      if (now - lastProgressEmit >= 40) {
         lastProgressEmit = now;
-        onProgress(receivedBytes, totalBytes);
+        const reportedTotal = exactTotalBytes
+          ? Math.max(exactTotalBytes, receivedBytes)
+          : Math.max(fallbackTotalBytes, Math.ceil(receivedBytes * 1.02));
+        onProgress(receivedBytes, reportedTotal);
       }
     }
   } finally {
     reader.releaseLock();
   }
 
-  onProgress(receivedBytes, totalBytes ?? receivedBytes);
+  onProgress(receivedBytes, receivedBytes);
 
   if (preallocated) {
     if (receivedBytes === preallocated.byteLength) {

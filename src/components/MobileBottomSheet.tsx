@@ -29,11 +29,10 @@ import { formatBytesMb, formatDuration } from '../lib/samples';
 import { SCALE_FACTOR } from '../lib/onnxEngine';
 import { InfoTooltip } from './InfoTooltip';
 
-export type MobileSheetSection = 'top' | 'export';
+export type MobileDrawerMode = 'settings' | 'export' | null;
 
 interface MobileBottomSheetProps {
-  open: boolean;
-  targetSection: MobileSheetSection;
+  drawer: MobileDrawerMode;
   onClose: () => void;
 
   // Model state
@@ -89,8 +88,7 @@ const OVERLAPS: TileOverlap[] = [8, 16, 24];
 const CROP_SIZES: CropSize[] = [128, 256];
 
 export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
-  open,
-  targetSection,
+  drawer,
   onClose,
   modelMeta,
   isModelLoading,
@@ -133,12 +131,15 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   onExportImage,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const exportSectionRef = useRef<HTMLElement>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const open = drawer !== null;
+  const isSettingsDrawer = drawer === 'settings';
+  const isExportDrawer = drawer === 'export';
 
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [centerSpinCount, setCenterSpinCount] = useState(0);
 
   const headerDragRef = useRef<{
     active: boolean;
@@ -200,7 +201,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     [onClose]
   );
 
-  // Reset drag state whenever the drawer opens or closes
+  // Reset drag state whenever the drawer opens, switches, or closes
   useEffect(() => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
@@ -211,7 +212,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     setIsClosing(false);
     headerDragRef.current.active = false;
     headerDragRef.current.pointerId = null;
-  }, [open]);
+  }, [drawer]);
 
   useEffect(() => {
     return () => {
@@ -233,14 +234,12 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   useEffect(() => {
     if (!open) return;
     const raf = requestAnimationFrame(() => {
-      if (targetSection === 'export' && exportSectionRef.current) {
-        exportSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (scrollContainerRef.current) {
+      if (scrollContainerRef.current) {
         scrollContainerRef.current.scrollTop = 0;
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [open, targetSection]);
+  }, [open, drawer]);
 
   // Allow pulling downward from the scrollable body ONLY when scrollTop === 0
   useEffect(() => {
@@ -403,7 +402,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
       className="fixed inset-0 z-50 flex flex-col justify-end"
       role="dialog"
       aria-modal="true"
-      aria-label="Studio settings and export drawer"
+      aria-label={isExportDrawer ? 'Export drawer' : 'Settings drawer'}
     >
       {/* Dimmed Backdrop Overlay */}
       <div
@@ -441,12 +440,12 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-[13px] font-semibold text-[#f4f4f6] tracking-wide">
-              {targetSection === 'export' ? 'Export & Settings' : 'Studio Settings'}
+              {isExportDrawer ? 'Export' : 'Settings'}
             </span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close settings drawer"
+              aria-label={isExportDrawer ? 'Close export drawer' : 'Close settings drawer'}
               className="w-8 h-8 -mr-1 rounded-[6px] text-[#8e8e98] hover:text-[#f4f4f6] active:bg-[#26262c] inline-flex items-center justify-center transition-colors"
             >
               <X className="w-4 h-4" />
@@ -459,6 +458,8 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#26262c]"
         >
+          {isSettingsDrawer && (
+            <>
           {/* 1. Model Engine & Cache */}
           <section className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -732,12 +733,18 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   <button
                     type="button"
                     disabled={isRunning || !hasImage}
-                    onClick={onCenterCrop}
+                    onClick={() => {
+                      setCenterSpinCount((c) => c + 1);
+                      onCenterCrop();
+                    }}
                     aria-label="Center sample crop"
                     title="Center sample crop"
-                    className="p-1.5 rounded-[3px] inline-flex items-center justify-center text-[#8e8e98] active:text-[#f4f4f6] transition-colors disabled:opacity-40"
+                    className="p-1.5 rounded-[3px] inline-flex items-center justify-center text-[#8e8e98] active:text-[#f4f4f6] active:scale-90 transition-colors disabled:opacity-40"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw
+                      key={centerSpinCount}
+                      className={`w-3.5 h-3.5 ${centerSpinCount > 0 ? 'animate-ccw-spin-once' : ''}`}
+                    />
                   </button>
                 )}
               </div>
@@ -866,17 +873,19 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
               )}
             </section>
           ) : null}
+            </>
+          )}
 
-          {/* 4. Export Controls */}
+          {/* Dedicated Export Drawer Body */}
+          {isExportDrawer && (
           <section
-            ref={exportSectionRef}
             aria-disabled={!hasImage}
             className={`p-4 space-y-3 transition-opacity duration-200 ${
               !hasImage ? 'opacity-45 pointer-events-none' : ''
             }`}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">Export</h2>
+              <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">Format &amp; Output</h2>
               {hasOutput && (
                 <span className="text-[11px] font-mono tabular-nums text-[#8e8e98]">
                   {targetOutW} × {targetOutH}
@@ -946,6 +955,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
               </p>
             )}
           </section>
+          )}
         </div>
       </div>
     </div>

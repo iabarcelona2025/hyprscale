@@ -11,12 +11,13 @@ import {
 } from 'lucide-react';
 import { StudioSidebar } from './components/StudioSidebar';
 import { ViewportStage } from './components/ViewportStage';
-import { MobileBottomSheet, type MobileSheetSection } from './components/MobileBottomSheet';
+import { MobileBottomSheet, type MobileDrawerMode } from './components/MobileBottomSheet';
 import { OnboardingTour } from './components/OnboardingTour';
 import { isInitialMobileViewport, useIsMobile } from './hooks/useIsMobile';
 import {
   clearModelCache,
   getCachePreference,
+  hasCachedModelEntry,
   loadModelFromCache,
   saveModelToCache,
   setCachePreference,
@@ -80,6 +81,39 @@ const EMPTY_DOWNLOAD_STATE: ModelDownloadState = {
   totalBytes: null,
 };
 
+const GPU_COMPILE_MS_STORAGE_KEY = 'hypr_scale_gpu_compile_ms';
+
+function readStoredCompileMs(): number {
+  try {
+    const raw = localStorage.getItem(GPU_COMPILE_MS_STORAGE_KEY);
+    if (!raw) return 2600;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 400 && parsed <= 20000) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 2600;
+}
+
+function saveStoredCompileMs(ms: number): void {
+  try {
+    const clamped = Math.round(Math.max(400, Math.min(20000, ms)));
+    localStorage.setItem(GPU_COMPILE_MS_STORAGE_KEY, String(clamped));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function yieldPaintFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
 const MAX_HISTORY_ENTRIES = 20;
 
 interface StudioSnapshot {
@@ -121,6 +155,7 @@ export default function App() {
   const outputCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const elapsedTimerRef = useRef<number | null>(null);
   const intraTileTimerRef = useRef<number | null>(null);
+  const compileTimerRef = useRef<number | null>(null);
   const lastTileMsByAreaRef = useRef<Map<number, number>>(new Map());
   const originalTitleRef = useRef<string>(
     typeof document !== 'undefined' ? document.title : 'HYPR SCALE'
@@ -136,6 +171,7 @@ export default function App() {
   const [webGpuSupported, setWebGpuSupported] = useState<boolean | null>(null);
   const [webGpuNotice, setWebGpuNotice] = useState<string | null>(null);
   const [isSessionReady, setIsSessionReady] = useState(false);
+  const [engineLoadPct, setEngineLoadPct] = useState<number>(0);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Source image & crop state
@@ -148,8 +184,7 @@ export default function App() {
 
   // Responsive mobile layout state (< 768px)
   const isMobile = useIsMobile();
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [mobileSheetSection, setMobileSheetSection] = useState<MobileSheetSection>('top');
+  const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerMode>(null);
 
   // Inference settings & run state (default 128 px on mobile to prevent GPU/RAM OOM)
   const [tileSize, setTileSize] = useState<TileSize>(() =>
@@ -350,6 +385,13 @@ export default function App() {
     }
   }, []);
 
+  const stopCompileTimer = useCallback(() => {
+    if (compileTimerRef.current !== null) {
+      window.clearInterval(compileTimerRef.current);
+      compileTimerRef.current = null;
+    }
+  }, []);
+
   // Dynamically update browser tab title during inference and restore when finished/cancelled
   useEffect(() => {
     if (phase === 'running') {
@@ -364,68 +406,125 @@ export default function App() {
     return () => {
       stopElapsedTimer();
       stopIntraTileTimer();
+      stopCompileTimer();
       document.title = savedTitle;
     };
-  }, [stopElapsedTimer, stopIntraTileTimer]);
+  }, [stopElapsedTimer, stopIntraTileTimer, stopCompileTimer]);
 
-  const initializeSessionFromBytes = useCallback(async (bytes: Uint8Array) => {
-    setIsModelLoading(true);
-    setEngineError(null);
+  const initializeSessionFromBytes = useCallback(
+    async (bytes: Uint8Array, basePct: number) => {
+      stopCompileTimer();
+      setIsModelLoading(true);
+      setEngineError(null);
 
-    try {
-      if (sessionRef.current) {
-        try {
-          await sessionRef.current.release();
-        } catch {
-          // Ignore release errors on stale sessions
+      const safeBase = Math.max(0, Math.min(95, Math.round(basePct)));
+      setEngineLoadPct((prev) => Math.max(prev, safeBase));
+
+      try {
+        if (sessionRef.current) {
+          try {
+            await sessionRef.current.release();
+          } catch {
+            // Ignore release errors on stale sessions
+          }
+          sessionRef.current = null;
         }
-        sessionRef.current = null;
-      }
 
-      const result = await createUpscalerSession(bytes);
-      sessionRef.current = result.session;
-      setIsSessionReady(true);
-    } catch (err) {
-      setIsSessionReady(false);
-      setEngineError({
-        code: 'init',
-        title: 'Failed to initialize WebGPU session',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Could not create WebGPU ONNX Runtime session from the model file.',
-      });
-    } finally {
-      setIsModelLoading(false);
-    }
-  }, []);
+        const startPct = Math.min(96, safeBase + 2);
+        const capPct = 98;
+        setEngineLoadPct((prev) => Math.max(prev, startPct));
+
+        // Paint the real pre-compile milestone before ONNX Runtime parses weights & compiles GPU shaders
+        await yieldPaintFrame();
+
+        const compileStartMs = performance.now();
+        const expectedCompileMs = readStoredCompileMs();
+
+        compileTimerRef.current = window.setInterval(() => {
+          const elapsed = performance.now() - compileStartMs;
+          const frac = 1 - Math.exp(-elapsed / (expectedCompileMs * 0.55));
+          const next = Math.min(capPct, Math.round(startPct + frac * (capPct - startPct)));
+          setEngineLoadPct((prev) => Math.max(prev, next));
+        }, 80);
+
+        const result = await createUpscalerSession(bytes);
+        stopCompileTimer();
+
+        const actualCompileMs = performance.now() - compileStartMs;
+        saveStoredCompileMs(actualCompileMs);
+
+        sessionRef.current = result.session;
+        setEngineLoadPct(100);
+        // Brief pause so the user visibly sees 100% complete before the overlay dismisses
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 140));
+        setIsSessionReady(true);
+      } catch (err) {
+        stopCompileTimer();
+        setIsSessionReady(false);
+        setEngineLoadPct(0);
+        setEngineError({
+          code: 'init',
+          title: 'Failed to initialize WebGPU session',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Could not create WebGPU ONNX Runtime session from the model file.',
+        });
+      } finally {
+        stopCompileTimer();
+        setIsModelLoading(false);
+      }
+    },
+    [stopCompileTimer]
+  );
 
   // Cache-first loader: check IndexedDB first, otherwise stream from Hugging Face, cache, and initialize
   const loadModelCacheFirst = useCallback(async () => {
     downloadAbortRef.current?.abort();
+    stopCompileTimer();
     setEngineError(null);
     setNotice(null);
+    setEngineLoadPct(0);
 
-    // 1. Check IndexedDB cache first
-    const cached = await loadModelFromCache();
-    if (cached) {
+    // 1. Fast check if IndexedDB cache exists so the restore overlay appears BEFORE reading 141 MB
+    const cacheExists = await hasCachedModelEntry();
+    if (cacheExists) {
       setHasCachedModel(true);
       setIsHydratingCache(true);
-      const bytes = new Uint8Array(cached.buffer);
-      modelBytesRef.current = bytes;
-      setModelMeta({
-        name: cached.name,
-        sizeBytes: cached.sizeBytes,
-        lastModified: cached.lastModified,
-        fromCache: true,
-        source: 'cache',
+      setEngineLoadPct(2);
+      await yieldPaintFrame();
+
+      const cached = await loadModelFromCache((loadedBytes, totalBytes) => {
+        if (totalBytes > 0) {
+          const pct = Math.min(64, Math.max(2, Math.round(2 + (loadedBytes / totalBytes) * 62)));
+          setEngineLoadPct((prev) => Math.max(prev, pct));
+        }
       });
-      await initializeSessionFromBytes(bytes);
+
+      if (cached) {
+        const bytes = new Uint8Array(cached.buffer);
+        modelBytesRef.current = bytes;
+        setModelMeta({
+          name: cached.name,
+          sizeBytes: cached.sizeBytes,
+          lastModified: cached.lastModified,
+          fromCache: true,
+          source: 'cache',
+        });
+        setEngineLoadPct((prev) => Math.max(prev, 65));
+        await yieldPaintFrame();
+        await initializeSessionFromBytes(bytes, 65);
+        setIsHydratingCache(false);
+        return;
+      }
+
+      // Cache entry was incomplete or unreadable; clean up and fall back to remote download
       setIsHydratingCache(false);
-      return;
+      setHasCachedModel(false);
+      setEngineLoadPct(0);
     }
 
-    // 2. Cache miss: stream model from Hugging Face with live MB progress
+    // 2. Cache miss: stream model from Hugging Face with real incremental byte progress (0% -> 80%)
     const controller = new AbortController();
     downloadAbortRef.current = controller;
     setDownloadState({ active: true, downloadedBytes: 0, totalBytes: null });
@@ -436,24 +535,42 @@ export default function App() {
         controller.signal,
         (downloadedBytes, totalBytes) => {
           setDownloadState({ active: true, downloadedBytes, totalBytes });
+          if (totalBytes && totalBytes > 0) {
+            const frac = Math.min(1, downloadedBytes / totalBytes);
+            const mappedPct = Math.min(80, Math.round(frac * 80));
+            setEngineLoadPct((prev) => Math.max(prev, mappedPct));
+          }
         }
       );
 
       if (controller.signal.aborted) return;
 
+      // Transition seamlessly into cache write + GPU compilation without flickering the overlay off
+      setIsModelLoading(true);
       setDownloadState(EMPTY_DOWNLOAD_STATE);
+      setEngineLoadPct((prev) => Math.max(prev, 80));
+      await yieldPaintFrame();
+
       const bytes = new Uint8Array(buffer);
       modelBytesRef.current = bytes;
 
       let savedToCache = false;
       try {
-        await saveModelToCache({
-          name: DEFAULT_MODEL_FILENAME,
-          sizeBytes,
-          lastModified: Date.now(),
-          buffer,
-          savedAt: Date.now(),
-        });
+        await saveModelToCache(
+          {
+            name: DEFAULT_MODEL_FILENAME,
+            sizeBytes,
+            lastModified: Date.now(),
+            buffer,
+            savedAt: Date.now(),
+          },
+          (writtenBytes, totalBytes) => {
+            if (totalBytes > 0) {
+              const pct = Math.min(88, Math.round(80 + (writtenBytes / totalBytes) * 8));
+              setEngineLoadPct((prev) => Math.max(prev, pct));
+            }
+          }
+        );
         savedToCache = true;
         setHasCachedModel(true);
       } catch (cacheErr) {
@@ -472,9 +589,12 @@ export default function App() {
         source: 'remote',
       });
 
-      await initializeSessionFromBytes(bytes);
+      setEngineLoadPct((prev) => Math.max(prev, 88));
+      await initializeSessionFromBytes(bytes, 88);
     } catch (err) {
       setDownloadState(EMPTY_DOWNLOAD_STATE);
+      setIsModelLoading(false);
+      setEngineLoadPct(0);
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
@@ -494,7 +614,7 @@ export default function App() {
         downloadAbortRef.current = null;
       }
     }
-  }, [initializeSessionFromBytes]);
+  }, [initializeSessionFromBytes, stopCompileTimer]);
 
   // Detect WebGPU capability and auto-load model (IndexedDB first -> Hugging Face fetch) on mount
   useEffect(() => {
@@ -540,8 +660,11 @@ export default function App() {
 
   const handleCancelModelDownload = useCallback(() => {
     downloadAbortRef.current?.abort();
+    stopCompileTimer();
     setDownloadState(EMPTY_DOWNLOAD_STATE);
-  }, []);
+    setIsModelLoading(false);
+    setEngineLoadPct(0);
+  }, [stopCompileTimer]);
 
   // Toggle IndexedDB cache preference
   const handleToggleCache = useCallback(
@@ -1107,9 +1230,8 @@ export default function App() {
       !isRunning
   );
 
-  const openMobileSheet = useCallback((section: MobileSheetSection = 'top') => {
-    setMobileSheetSection(section);
-    setMobileSheetOpen(true);
+  const openMobileDrawer = useCallback((mode: Exclude<MobileDrawerMode, null>) => {
+    setMobileDrawer(mode);
   }, []);
 
   if (isMobile) {
@@ -1170,7 +1292,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => openMobileSheet('top')}
+              onClick={() => openMobileDrawer('settings')}
               aria-label={modelStatusLabel}
               title={modelStatusLabel}
               className="w-8 h-8 rounded-[4px] bg-[#16161b] border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
@@ -1184,7 +1306,7 @@ export default function App() {
         {(webGpuSupported === false || engineError) && (
           <button
             type="button"
-            onClick={() => openMobileSheet('top')}
+            onClick={() => openMobileDrawer('settings')}
             className={`w-full px-3 py-2 border-b text-left flex items-center justify-between gap-2 shrink-0 ${
               webGpuSupported === false
                 ? 'bg-[#e5a00d]/10 border-[#e5a00d]/25 text-[#f5c451]'
@@ -1209,13 +1331,7 @@ export default function App() {
           {(() => {
             const showMobileLoadingBanner =
               (isDownloading || isHydratingCache || isModelLoading) && !isSessionReady;
-            const mobileDownloadPct =
-              isDownloading && downloadState.totalBytes && downloadState.totalBytes > 0
-                ? Math.min(
-                    100,
-                    Math.round((downloadState.downloadedBytes / downloadState.totalBytes) * 100)
-                  )
-                : null;
+            const mobilePct = isSessionReady ? 100 : engineLoadPct;
             const bannerText = isDownloading
               ? 'Loading AI model...'
               : 'Initializing AI engine...';
@@ -1243,29 +1359,19 @@ export default function App() {
                       </span>
                     </div>
 
-                    {mobileDownloadPct !== null ? (
-                      <span className="text-[12px] font-mono font-semibold tabular-nums text-[#8cc71a] shrink-0">
-                        {mobileDownloadPct}%
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-mono text-[#8cc71a]/80 animate-pulse shrink-0">
-                        Wait
-                      </span>
-                    )}
+                    <span className="text-[12px] font-mono font-semibold tabular-nums text-[#8cc71a] shrink-0">
+                      {mobilePct}%
+                    </span>
                   </div>
 
                   {/* Bottom Edge Lime Progress Bar */}
                   <div className="w-full h-[2.5px] bg-[#26262c]/80 overflow-hidden">
-                    {mobileDownloadPct !== null ? (
-                      <div
-                        className="h-full w-full bg-[#8cc71a] origin-left transition-transform duration-200 ease-out"
-                        style={{
-                          transform: `scaleX(${Math.max(0.03, mobileDownloadPct / 100)})`,
-                        }}
-                      />
-                    ) : (
-                      <div className="h-full studio-indeterminate-bar" />
-                    )}
+                    <div
+                      className="h-full w-full bg-[#8cc71a] origin-left transition-transform duration-150 ease-out"
+                      style={{
+                        transform: `scaleX(${Math.max(0.02, mobilePct / 100)})`,
+                      }}
+                    />
                   </div>
                 </div>
               </div>
@@ -1322,7 +1428,7 @@ export default function App() {
             <button
               type="button"
               data-tour="mobile-settings"
-              onClick={() => openMobileSheet('top')}
+              onClick={() => openMobileDrawer('settings')}
               aria-label="Open settings and model status"
               className="h-11 px-3 rounded-[4px] bg-[#1c1c22] active:bg-[#26262e] border border-[#2c2c35] text-[#e4e4ea] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
@@ -1357,7 +1463,7 @@ export default function App() {
               type="button"
               data-tour="export"
               disabled={!hasOutput || isRunning || isExporting}
-              onClick={() => openMobileSheet('export')}
+              onClick={() => openMobileDrawer('export')}
               aria-label="Open export options"
               className="h-11 px-3 rounded-[4px] bg-[#1c1c22] active:bg-[#26262e] border border-[#2c2c35] text-[#e4e4ea] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
             >
@@ -1367,11 +1473,10 @@ export default function App() {
           </div>
         </div>
 
-        {/* Slide-Up Mobile Settings & Model Drawer */}
+        {/* Slide-Up Mobile Settings / Export Drawer */}
         <MobileBottomSheet
-          open={mobileSheetOpen}
-          targetSection={mobileSheetSection}
-          onClose={() => setMobileSheetOpen(false)}
+          drawer={mobileDrawer}
+          onClose={() => setMobileDrawer(null)}
           modelMeta={modelMeta}
           isModelLoading={isModelLoading}
           isHydratingCache={isHydratingCache}
@@ -1507,13 +1612,7 @@ export default function App() {
 
         {/* Desktop Centered Model Initialization Overlay (Full-Color Above Dimmed Canvas) */}
         {isModelPreparing && (() => {
-          const desktopDownloadPct =
-            downloadState.totalBytes && downloadState.totalBytes > 0
-              ? Math.min(
-                  100,
-                  Math.round((downloadState.downloadedBytes / downloadState.totalBytes) * 100)
-                )
-              : null;
+          const overlayPct = isSessionReady ? 100 : engineLoadPct;
 
           return (
             <div
@@ -1522,18 +1621,16 @@ export default function App() {
               className="hidden md:flex absolute inset-0 z-30 items-center justify-center p-6 pointer-events-none"
             >
               <div className="bg-[#131317]/92 backdrop-blur-md border border-[#2a2a32] rounded-xl px-6 py-5 shadow-2xl max-w-sm w-full space-y-3.5">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Loader2 className="w-4 h-4 text-[#8cc71a] animate-spin shrink-0" />
                     <span className="text-[12px] font-mono font-semibold uppercase tracking-[0.1em] text-[#f4f4f6] truncate">
                       {isDownloading ? 'LOADING AI ENGINE' : 'RESTORING AI ENGINE'}
                     </span>
                   </div>
-                  {isDownloading && desktopDownloadPct !== null && (
-                    <span className="text-[12px] font-mono font-semibold tabular-nums text-[#8cc71a] shrink-0">
-                      {desktopDownloadPct}%
-                    </span>
-                  )}
+                  <span className="font-mono font-semibold text-sm sm:text-base tabular-nums text-[#8cc71a] shrink-0">
+                    {overlayPct}%
+                  </span>
                 </div>
 
                 <p className="text-[12.5px] leading-relaxed text-[#a1a1aa]">
@@ -1543,14 +1640,10 @@ export default function App() {
                 </p>
 
                 <div className="relative w-full h-[3px] bg-[#26262c] rounded-full overflow-hidden">
-                  {isDownloading && desktopDownloadPct !== null ? (
-                    <div
-                      className="h-full bg-[#8cc71a] rounded-full transition-[width] duration-150 ease-out"
-                      style={{ width: `${desktopDownloadPct}%` }}
-                    />
-                  ) : (
-                    <div className="h-full studio-indeterminate-bar" />
-                  )}
+                  <div
+                    className="h-full bg-[#8cc71a] rounded-full transition-[width] duration-150 ease-out"
+                    style={{ width: `${overlayPct}%` }}
+                  />
                 </div>
               </div>
             </div>
