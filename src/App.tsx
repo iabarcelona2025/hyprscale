@@ -1419,6 +1419,7 @@ export default function App() {
               hasOutput={hasOutput}
               hasModel={Boolean(modelMeta && isSessionReady)}
               phase={phase}
+              isCancelling={isCancelling}
               tiles={tiles}
               telemetry={telemetry}
               statusText={statusText}
@@ -1627,6 +1628,7 @@ export default function App() {
             hasOutput={hasOutput}
             hasModel={Boolean(modelMeta && isSessionReady)}
             phase={phase}
+            isCancelling={isCancelling}
             tiles={tiles}
             telemetry={telemetry}
             statusText={statusText}

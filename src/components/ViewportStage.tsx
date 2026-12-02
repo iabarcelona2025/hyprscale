@@ -74,6 +74,7 @@ interface ViewportStageProps {
   hasOutput: boolean;
   hasModel: boolean;
   phase: InferencePhase;
+  isCancelling?: boolean;
   tiles: TileRect[];
   telemetry: InferenceTelemetry;
   statusText: string | null;
@@ -110,6 +111,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   hasOutput,
   hasModel,
   phase,
+  isCancelling = false,
   tiles,
   telemetry,
   statusText,
@@ -1298,12 +1300,17 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
               const hudPct = Math.max(0, Math.min(100, telemetry.progressPct));
               const tilePct = Math.max(0, Math.min(100, telemetry.tileProgressPct));
               const barWidthPct = hudPct > 0 ? hudPct : 2.5;
-              const primaryLabel =
-                statusText ??
-                `Upscaling tile ${Math.min(
-                  telemetry.totalTiles || 1,
-                  telemetry.completedTiles + 1
-                )} / ${telemetry.totalTiles || 1} (${tilePct}%)...`;
+              const tileLabel = `${Math.min(
+                telemetry.totalTiles || 1,
+                telemetry.completedTiles + 1
+              )} / ${telemetry.totalTiles || 1} (${tilePct}%)...`;
+              const primaryLabel = isCancelling
+                ? statusText
+                  ? /\bUpscaling\b/i.test(statusText)
+                    ? statusText.replace(/\bUpscaling\b/i, 'Cancelling')
+                    : 'Cancelling...'
+                  : `Cancelling tile ${tileLabel}`
+                : statusText ?? `Upscaling tile ${tileLabel}`;
 
               return (
                 <>
@@ -1316,7 +1323,11 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                       {hudPct}%
                     </span>
                     <div className="min-w-0 space-y-0.5">
-                      <p className="text-[12px] font-mono font-medium text-[#f4f4f6] tabular-nums whitespace-nowrap truncate">
+                      <p
+                        className={`text-[12px] font-mono font-medium tabular-nums whitespace-nowrap truncate ${
+                          isCancelling ? 'text-[#ff8a8e]' : 'text-[#f4f4f6]'
+                        }`}
+                      >
                         {primaryLabel}
                       </p>
                       <div className="flex items-center gap-1.5 text-[10.5px] font-mono tabular-nums text-[#8e8e98] whitespace-nowrap">
