@@ -83,19 +83,19 @@
 
 .studio-brand-reflection {
   transform-origin: bottom center;
-  transform: translateY(1px) scaleY(-0.56);
+  transform: translateY(-0.205em) scaleY(-0.56);
   filter: blur(0.65px) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
   -webkit-mask-image: linear-gradient(
     to top,
-    rgba(0, 0, 0, 0.36) 0%,
-    rgba(0, 0, 0, 0.14) 42%,
-    transparent 76%
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.2) 48%,
+    transparent 82%
   );
   mask-image: linear-gradient(
     to top,
-    rgba(0, 0, 0, 0.36) 0%,
-    rgba(0, 0, 0, 0.14) 42%,
-    transparent 76%
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.2) 48%,
+    transparent 82%
   );
 }
 
