@@ -7,7 +7,7 @@ export const BUILTIN_SAMPLES: SamplePreset[] = [
     detailNote: '512 × 512 · Metal & micro-type',
     targetWidth: 512,
     targetHeight: 512,
-    url: '/src/assets/images/sample_watch_movement_1796172989158.jpg',
+    url: './src/assets/images/sample_watch_movement_1796172989158.jpg',
   },
   {
     id: 'facade',
@@ -15,7 +15,7 @@ export const BUILTIN_SAMPLES: SamplePreset[] = [
     detailNote: '512 × 384 · Stone & signage',
     targetWidth: 512,
     targetHeight: 384,
-    url: '/src/assets/images/sample_swiss_facade_1796172989498.jpg',
+    url: './src/assets/images/sample_swiss_facade_1796172989498.jpg',
   },
   {
     id: 'fern',
@@ -23,7 +23,7 @@ export const BUILTIN_SAMPLES: SamplePreset[] = [
     detailNote: '512 × 384 · Organic & dew',
     targetWidth: 512,
     targetHeight: 384,
-    url: '/src/assets/images/sample_botanical_fern_1796172991390.jpg',
+    url: './src/assets/images/sample_botanical_fern_1796172991390.jpg',
   },
 ];
 
