@@ -628,17 +628,17 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                   </span>
                 ) : showCancelRollover ? (
                   <>
-                    <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#ff8a8e] uppercase tracking-[0.04em]">
+                    <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#ff8a8e]">
                       <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                      <span>CANCEL UPSCALE</span>
+                      <span>Cancel Upscale</span>
                     </span>
                     <span
                       aria-hidden="true"
                       style={{ clipPath: `inset(0 ${100 - progressPct}% 0 0)` }}
-                      className="pointer-events-none absolute inset-0 z-20 inline-flex items-center justify-center gap-2 px-4 text-[#ffffff] uppercase tracking-[0.04em] transition-[clip-path] duration-[180ms] ease-linear"
+                      className="pointer-events-none absolute inset-0 z-20 inline-flex items-center justify-center gap-2 px-4 text-[#ffffff] transition-[clip-path] duration-[180ms] ease-linear"
                     >
                       <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                      <span>CANCEL UPSCALE</span>
+                      <span>Cancel Upscale</span>
                     </span>
                   </>
                 ) : (

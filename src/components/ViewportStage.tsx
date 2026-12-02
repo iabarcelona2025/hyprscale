@@ -150,7 +150,9 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
   useEffect(() => {
     const prevPhase = prevPhaseRef.current;
     prevPhaseRef.current = phase;
-    if (prevPhase === 'running' && phase === 'completed') {
+    if (prevPhase !== 'running' && phase === 'running') {
+      setShowTileGrid(true);
+    } else if (prevPhase === 'running' && phase === 'completed') {
       setShowTileGrid((current) => (current ? false : current));
     }
   }, [phase]);
