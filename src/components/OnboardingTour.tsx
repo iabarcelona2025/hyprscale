@@ -17,6 +17,7 @@ import {
 export const TOUR_STORAGE_KEY = 'hypr_scale_tour_completed_v1';
 
 interface OnboardingTourProps {
+  guideRequest: number;
   isSessionReady: boolean;
   hasError: boolean;
   isMobile: boolean;
@@ -163,6 +164,7 @@ function computeCardPosition(
 }
 
 export const OnboardingTour: React.FC<OnboardingTourProps> = ({
+  guideRequest,
   isSessionReady,
   hasError,
   isMobile,
@@ -174,6 +176,8 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
   const [cardPos, setCardPos] = useState<PositionedCard | null>(null);
 
   const hasTriggeredRef = useRef(false);
+  const lastGuideRequest = useRef(guideRequest);
+  const manualGuide = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const steps = useMemo<TourStepConfig[]>(() => {
@@ -291,6 +295,15 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
     setIsOpen(false);
   }, []);
 
+  useEffect(() => {
+    if (lastGuideRequest.current === guideRequest) return;
+    lastGuideRequest.current = guideRequest;
+    manualGuide.current = true;
+    hasTriggeredRef.current = true;
+    setStepIndex(0);
+    setIsOpen(true);
+  }, [guideRequest]);
+
   // Trigger automatically once on first visit, 400ms after model is fully ready with no errors
   useEffect(() => {
     if (hasTriggeredRef.current || !isSessionReady || hasError) return;
@@ -300,7 +313,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
     }
 
     const timer = window.setTimeout(() => {
-      if (!hasCompletedTourFlag()) {
+      if (!hasTriggeredRef.current && !hasCompletedTourFlag()) {
         hasTriggeredRef.current = true;
         setStepIndex(0);
         setIsOpen(true);
@@ -312,7 +325,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
 
   // Close tour if an unexpected error occurs while open
   useEffect(() => {
-    if (hasError && isOpen) {
+    if (hasError && isOpen && !manualGuide.current) {
       setIsOpen(false);
     }
   }, [hasError, isOpen]);

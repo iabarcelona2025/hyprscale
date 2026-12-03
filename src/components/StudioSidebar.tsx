@@ -37,6 +37,7 @@ import { StudioWordmark } from './StudioWordmark';
 import { StudioFooter } from './StudioFooter';
 
 interface StudioSidebarProps {
+  onOpenGuide: () => void;
   // Model state
   modelMeta: ModelMeta | null;
   isModelLoading: boolean;
@@ -96,6 +97,7 @@ const OVERLAPS: TileOverlap[] = [8, 16, 24];
 const CROP_SIZES: CropSize[] = [128, 256];
 
 export const StudioSidebar: React.FC<StudioSidebarProps> = ({
+  onOpenGuide,
   modelMeta,
   isModelLoading,
   isHydratingCache,
@@ -198,7 +200,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
       </div>
 
       {/* Back to Web Bar */}
-      <div className="px-3 py-2 border-y border-[#26262c] shrink-0">
+      <div className="relative px-3 py-2 border-y border-[#26262c] shrink-0">
         <a
           href="https://hyprframe.com/#top"
           className="group inline-flex items-center gap-1.5 px-[10px] py-[5px] rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[12px] font-medium leading-none text-[#a1a1aa] hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6] hover:border-[rgba(140,199,26,0.45)] focus-visible:border-[rgba(140,199,26,0.45)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a] transition-colors duration-150"
@@ -206,6 +208,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           <ArrowLeft className="w-3.5 h-3.5 text-[#a1a1aa] group-hover:text-[#8cc71a] group-focus-visible:text-[#8cc71a] transition-colors duration-150 shrink-0" />
           <span>Back to Web</span>
         </a>
+        <button type="button" className="studio-quick-guide absolute right-3 top-1/2 -translate-y-1/2" onClick={onOpenGuide}>
+          Quick guide
+        </button>
       </div>
 
       {/* Scrollable Studio Control Rail */}

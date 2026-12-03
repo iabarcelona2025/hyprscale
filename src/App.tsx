@@ -188,6 +188,8 @@ export default function App() {
 
   // Responsive mobile layout state (< 768px)
   const isMobile = useIsMobile();
+  const [guideRequest, setGuideRequest] = useState(0);
+  const openGuide = () => setGuideRequest(request => request + 1);
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerMode>(null);
 
   // Inference settings & run state (default 128 px on mobile to prevent GPU/RAM OOM)
@@ -1304,15 +1306,20 @@ export default function App() {
               <span>Back to Web</span>
             </a>
 
-            <button
-              type="button"
-              onClick={() => openMobileDrawer('settings')}
-              aria-label={modelStatusLabel}
-              title={modelStatusLabel}
-              className="h-[26px] w-[26px] rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
-            >
-              <span className={`w-2.5 h-2.5 rounded-full ${modelStatusDotClass}`} />
-            </button>
+            <div className="ml-auto flex items-center gap-2">
+              <button type="button" className="studio-quick-guide" onClick={openGuide}>
+                Quick guide
+              </button>
+              <button
+                type="button"
+                onClick={() => openMobileDrawer('settings')}
+                aria-label={modelStatusLabel}
+                title={modelStatusLabel}
+                className="h-[26px] w-[26px] rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
+              >
+                <span className={`w-2.5 h-2.5 rounded-full ${modelStatusDotClass}`} />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -1579,6 +1586,7 @@ export default function App() {
         />
 
         <OnboardingTour
+          guideRequest={guideRequest}
           isSessionReady={isSessionReady}
           hasError={Boolean(engineError) || webGpuSupported === false}
           isMobile
@@ -1590,6 +1598,7 @@ export default function App() {
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-[#0d0d0f] text-[#f4f4f6]">
       <StudioSidebar
+        onOpenGuide={openGuide}
         modelMeta={modelMeta}
         isModelLoading={isModelLoading}
         isHydratingCache={isHydratingCache}
@@ -1715,6 +1724,7 @@ export default function App() {
       </div>
 
       <OnboardingTour
+        guideRequest={guideRequest}
         isSessionReady={isSessionReady}
         hasError={Boolean(engineError) || webGpuSupported === false}
         isMobile={false}

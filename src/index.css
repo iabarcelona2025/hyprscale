@@ -374,3 +374,21 @@ input[type="range"].studio-slider::-moz-range-thumb {
     opacity: 0.72;
   }
 }
+
+.studio-quick-guide {
+  padding: 3px 6px;
+  border: 1px solid #3a3b44;
+  border-radius: 4px;
+  background: #16161b;
+  color: #a1a1aa;
+  font: 600 11px/1.2 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms, border-color 150ms, background-color 150ms;
+}
+
+.studio-quick-guide:is(:hover, :focus-visible, :active) {
+  border-color: #c4b5fd;
+  background: rgb(196 181 253 / 12%);
+  color: #c4b5fd;
+}
