@@ -388,10 +388,11 @@ function sampleStripChannel(
   const verticalLift = 1 + 0.09 * (1 - clamp(y / Math.max(cssH, 1), 0, 1));
   const topY = stripTopYs[idx];
   const riseAlpha = smoothstep(topY - softness, topY + softness, y);
-  // Crisp subtle top glint while bar is rising from the bottom
+  // A wider glint and a temporary lift make the center-out rise easier to see.
   const risingHighlight =
     topY > -2 && topY < cssH + 2
-      ? Math.exp(-Math.pow((y - topY) / Math.max(1.6, softness * 1.15), 2)) * 10
+      ? Math.exp(-Math.pow((y - topY) / Math.max(5, softness * 1.5), 2)) * 26
+        + riseAlpha * 18 * smoothstep(-2, cssH * 0.4, topY)
       : 0;
 
   let val = bgVal + (baseShade * verticalLift - bgVal) * riseAlpha + risingHighlight;
