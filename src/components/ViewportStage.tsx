@@ -1353,9 +1353,6 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
       {/* Studio Attribution Footer (Desktop only) */}
       {!isMobile && (
       <footer className="h-[28px] px-4 bg-[#16161a] border-t border-[#26262c] flex items-center justify-between gap-4 text-[9.5px] text-[#8e8e98] shrink-0">
-        <span className="truncate">
-          Model: 4xNomos2_hq_atd by helaman (CC-BY-4.0) · 100% local in-browser processing
-        </span>
         {sourceImage && (
           <span className="font-mono tabular-nums text-[#8e8e98] whitespace-nowrap shrink-0">
             {showOutputStage && outputRegion
@@ -1363,6 +1360,9 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
               : `Source ${sourceImage.width} × ${sourceImage.height} px`}
           </span>
         )}
+        <span className="ml-auto min-w-0 truncate text-right">
+          Model: 4xNomos2_hq_atd by helaman (CC-BY-4.0) · 100% local in-browser processing
+        </span>
       </footer>
       )}
       {/* Clear Canvas Confirmation Dialog */}
