@@ -799,6 +799,24 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         </section>
         </div>
       </div>
+
+      <footer className="shrink-0 border-t border-[#26262c] px-3 py-2 text-center text-[9px] leading-relaxed tracking-[0.08em] text-[#8e8e98]">
+        <p className="uppercase">© 2025 HYPRFRAME. All rights reserved.</p>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <a
+            href="https://hyprframe.com/cookie-policy.html"
+            className="uppercase hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6]"
+          >
+            Cookie policy
+          </a>
+          <a
+            href="https://hyprframe.com/cookie-policy.html#analyticsTitle"
+            className="border-l border-[#35353f] pl-2 hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6]"
+          >
+            Cookie settings
+          </a>
+        </div>
+      </footer>
     </aside>
   );
 };
