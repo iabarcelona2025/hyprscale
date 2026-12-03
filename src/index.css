@@ -380,7 +380,7 @@ input[type="range"].studio-slider::-moz-range-thumb {
   border: 1px solid #3a3b44;
   border-radius: 4px;
   background: #16161b;
-  color: #a1a1aa;
+  color: #81818c;
   font: 600 11px/1.2 var(--font-sans);
   white-space: nowrap;
   cursor: pointer;
