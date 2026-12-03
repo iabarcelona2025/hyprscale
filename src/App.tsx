@@ -1287,13 +1287,14 @@ export default function App() {
 
     return (
       <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-[#0d0d0f] text-[#f4f4f6]">
-        {/* Mobile Compact Top Bar */}
-        <header className="relative overflow-hidden studio-brand-bar px-3 bg-[#121216] border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0 select-none">
-          <OpticalLensBackdrop />
+        {/* Mobile Brand Header */}
+        <header className="shrink-0 select-none">
+          <div className="relative studio-brand-bar flex items-center justify-center overflow-hidden bg-[#121216] px-3">
+            <OpticalLensBackdrop />
+            <StudioWordmark />
+          </div>
 
-          <StudioWordmark />
-
-          <div className="relative z-10 flex items-center gap-2 shrink-0">
+          <div className="flex items-center justify-between gap-2 border-y border-[#26262c] bg-[#16161a] px-3 py-2">
             <a
               href="https://hyprframe.com/#top"
               className="group inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] text-[11px] font-medium leading-none text-[#a1a1aa] active:text-[#f4f4f6] active:border-[rgba(140,199,26,0.45)] transition-colors whitespace-nowrap"
