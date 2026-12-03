@@ -473,19 +473,21 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           {/* Quick-Test Crop */}
           <div data-tour="quick-crop" className="space-y-2 pt-0.5">
             <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-[12px] text-[#e4e4ea]">
-                <input
-                  type="checkbox"
-                  checked={cropMode}
-                  disabled={isRunning || !hasImage}
-                  onChange={(e) => onToggleCropMode(e.target.checked)}
-                  className="w-3.5 h-3.5 accent-[#8cc71a] rounded-[2px]"
-                />
-                <span className="inline-flex items-center gap-1.5">
-                  <Crop className="w-3.5 h-3.5 text-[#c4b5fd]" />
-                  Sample
-                </span>
-              </label>
+              <HoverTooltip content="Upscale just a selected area to preview the result. Enable Sample, drag the crop box over the details you want to test, then run Upscale 4x.">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[12px] text-[#e4e4ea]">
+                  <input
+                    type="checkbox"
+                    checked={cropMode}
+                    disabled={isRunning || !hasImage}
+                    onChange={(e) => onToggleCropMode(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-[#8cc71a] rounded-[2px]"
+                  />
+                  <span className="inline-flex items-center gap-1.5">
+                    <Crop className="w-3.5 h-3.5 text-[#c4b5fd]" />
+                    Sample
+                  </span>
+                </label>
+              </HoverTooltip>
               {cropMode && sourceImage && (
                 <button
                   type="button"
