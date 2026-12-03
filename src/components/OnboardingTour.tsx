@@ -494,7 +494,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
               width: `${spotlight.width}px`,
               height: `${spotlight.height}px`,
             }}
-            className="fixed rounded-[8px] border border-[#8cc71a]/90 tour-spotlight-ring pointer-events-none transition-[top,left,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="fixed rounded-[8px] border border-[#8cc71a]/90 tour-spotlight-ring pointer-events-none transition-[top,left,width,height] duration-300 ease-in-out motion-reduce:transition-none"
           />
         </>
       )}
@@ -569,7 +569,6 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
         activeStep && (
           <div
             ref={cardRef}
-            key={activeStep.id}
             style={
               cardPos
                 ? {
@@ -584,7 +583,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
                     width: isMobile ? `${Math.min(332, window.innerWidth - 24)}px` : '344px',
                   }
             }
-            className="tour-card-enter fixed z-[105] rounded-[12px] bg-[#282930] bg-[linear-gradient(180deg,#2d2f38_0%,#26272e_100%)] border border-[#454854] shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-4.5 space-y-3.5 transition-[left,top] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="tour-card-enter fixed z-[105] rounded-[12px] bg-[#282930] bg-[linear-gradient(180deg,#2d2f38_0%,#26272e_100%)] border border-[#454854] shadow-[0_20px_50px_rgba(0,0,0,0.65)] p-4.5 space-y-3.5 transition-[left,top] duration-250 ease-in-out motion-reduce:transition-none"
           >
             {renderDirectionalArrow()}
 
