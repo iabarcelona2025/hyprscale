@@ -15,6 +15,7 @@ import { MobileBottomSheet, type MobileDrawerMode } from './components/MobileBot
 import { OnboardingTour } from './components/OnboardingTour';
 import { OpticalLensBackdrop } from './components/OpticalLensBackdrop';
 import { StudioWordmark } from './components/StudioWordmark';
+import { StudioFooter } from './components/StudioFooter';
 import { isInitialMobileViewport, useIsMobile } from './hooks/useIsMobile';
 import {
   clearModelCache,
@@ -1432,7 +1433,7 @@ export default function App() {
 
         {/* Sticky Bottom Action Bar */}
         <div
-          className={`shrink-0 bg-[#131317] border-t border-[#24242b] px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] select-none transition-[filter,opacity] duration-300 ease-in-out ${
+          className={`shrink-0 bg-[#131317] border-t border-[#24242b] px-3 pt-2.5 pb-2.5 select-none transition-[filter,opacity] duration-300 ease-in-out ${
             isModelPreparing
               ? 'grayscale opacity-45 pointer-events-none'
               : 'grayscale-0 opacity-100'
@@ -1526,6 +1527,10 @@ export default function App() {
               <span>Export</span>
             </button>
           </div>
+        </div>
+
+        <div className="shrink-0 bg-[#16161a] pb-[env(safe-area-inset-bottom)]">
+          <StudioFooter />
         </div>
 
         {/* Slide-Up Mobile Settings / Export Drawer */}
