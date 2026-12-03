@@ -810,7 +810,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           <a href="https://hyprframe.com/cookie-policy.html" className="transition-colors hover:text-[#d4d4d8] focus-visible:text-[#d4d4d8]">
             Cookie policy
           </a>
-          <a href="https://hyprframe.com/cookie-policy.html#analyticsTitle" className="transition-colors hover:text-[#d4d4d8] focus-visible:text-[#d4d4d8]">
+          <a href="https://hyprframe.com/cookie-policy.html#analyticsTitle" className="normal-case transition-colors hover:text-[#d4d4d8] focus-visible:text-[#d4d4d8]">
             Cookie settings
           </a>
         </p>
