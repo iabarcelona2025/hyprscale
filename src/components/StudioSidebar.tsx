@@ -191,13 +191,13 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
       {/* Studio Brand Header */}
-      <div className="relative studio-brand-bar px-4 border-b border-[#26262c] bg-[#121216] flex items-center justify-center shrink-0 overflow-hidden">
+      <div className="relative studio-brand-bar px-4 bg-[#121216] flex items-center justify-center shrink-0 overflow-hidden">
         <OpticalLensBackdrop />
         <StudioWordmark />
       </div>
 
-      {/* Back to Web Bar (directly below logo divider) */}
-      <div className="px-4 py-2 border-b border-[#26262c] shrink-0">
+      {/* Back to Web Bar */}
+      <div className="px-4 py-2 border-y border-[#26262c] shrink-0">
         <a
           href="https://hyprframe.com/#top"
           className="group inline-flex items-center gap-1.5 px-[10px] py-[5px] rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[12px] font-medium leading-none text-[#a1a1aa] hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6] hover:border-[rgba(140,199,26,0.45)] focus-visible:border-[rgba(140,199,26,0.45)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a] transition-colors duration-150"
