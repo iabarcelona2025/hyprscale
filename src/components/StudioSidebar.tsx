@@ -189,7 +189,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   const exportFilename = buildExportFilename(sourceImage, exportFormat);
 
   return (
-    <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
+    <aside className="w-[334px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
       {/* Studio Brand Header */}
       <div className="relative studio-brand-bar px-4 bg-[#121216] flex items-center justify-center shrink-0 overflow-hidden">
         <OpticalLensBackdrop />
