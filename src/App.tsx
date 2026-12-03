@@ -1287,7 +1287,7 @@ export default function App() {
     return (
       <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-[#0d0d0f] text-[#f4f4f6]">
         {/* Mobile Compact Top Bar */}
-        <header className="relative overflow-hidden h-[48px] px-3 bg-[#121216] border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0 select-none">
+        <header className="relative overflow-hidden studio-brand-bar px-3 bg-[#121216] border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0 select-none">
           <OpticalLensBackdrop />
 
           <div

@@ -190,7 +190,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <aside className="w-[320px] shrink-0 h-full bg-[#16161a] border-r border-[#26262c] flex flex-col select-none">
       {/* Studio Brand Header */}
-      <div className="relative h-[48px] px-4 border-b border-[#26262c] bg-[#121216] flex items-center justify-center shrink-0 overflow-hidden">
+      <div className="relative studio-brand-bar px-4 border-b border-[#26262c] bg-[#121216] flex items-center justify-center shrink-0 overflow-hidden">
         <OpticalLensBackdrop />
         <div
           aria-label="HYPR SCALE"

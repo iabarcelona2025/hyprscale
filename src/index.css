@@ -65,6 +65,13 @@
     -10px 0;
 }
 
+/* Match the responsive height of the CLB brand header. Keep the extra space below the logo. */
+.studio-brand-bar {
+  --studio-brand-height: clamp(62.3px, calc(45.5px + 1.68vw), 71.9px);
+  height: var(--studio-brand-height);
+  padding-bottom: calc(var(--studio-brand-height) - 48px);
+}
+
 /* HYPR SCALE brand wordmark cast shadow and subtle floor reflection */
 
 .studio-brand-shadow-hypr {
