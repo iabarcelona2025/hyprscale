@@ -377,9 +377,9 @@ input[type="range"].studio-slider::-moz-range-thumb {
 
 .studio-quick-guide {
   padding: 3px 6px;
-  border: 1px solid #3a3b44;
+  border: 1px solid #2b2b33;
   border-radius: 4px;
-  background: #16161b;
+  background: #121216;
   color: #81818c;
   font: 600 11px/1.2 var(--font-sans);
   white-space: nowrap;
