@@ -468,11 +468,9 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   <AlertTriangle className="w-3 h-3 shrink-0" />
                   WebGPU required
                 </span>
-              ) : isSessionReady ? null : isDownloading ? (
+              ) : !isSessionReady && isDownloading ? (
                 <span className="text-[11px] font-mono text-[#8cc71a]">Downloading</span>
-              ) : (
-                <span className="text-[11px] font-mono text-[#8e8e98]">No model</span>
-              )}
+              ) : null}
             </div>
 
             {webGpuSupported === false ? (
