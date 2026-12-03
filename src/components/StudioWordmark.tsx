@@ -11,7 +11,7 @@ export function StudioWordmark() {
           <span className="relative inline-block z-[1] scale-letter-emerge text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372', animationDelay: '540ms' }}>E</span>
         </span>
       </div>
-      <p className="studio-wordmark-subtitle">HYPRFRAME.COM UPSCALER</p>
+      <p className="studio-wordmark-subtitle">Hyperframe.com</p>
     </div>
   );
 }
