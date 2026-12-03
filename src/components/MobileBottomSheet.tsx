@@ -429,7 +429,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             />
           </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-semibold text-[#f4f4f6] tracking-wide">
+            <span className="text-[13px] font-[650] text-[#f4f4f6] tracking-wide">
               {isExportDrawer ? 'Export' : 'Settings'}
             </span>
             <button
@@ -453,7 +453,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           {/* 1. Model Engine & Cache */}
           <section className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">
+              <h2 className="text-[12px] font-[650] text-[#f4f4f6] tracking-wide">
                 Model Engine
               </h2>
               {webGpuSupported === false ? (
@@ -629,7 +629,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             }`}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">
+              <h2 className="text-[12px] font-[650] text-[#f4f4f6] tracking-wide">
                 Inference Settings
               </h2>
               {sourceImage && (
@@ -822,7 +822,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             }`}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-[12px] font-semibold text-[#f4f4f6] tracking-wide">Format &amp; Output</h2>
+              <h2 className="text-[12px] font-[650] text-[#f4f4f6] tracking-wide">Format &amp; Output</h2>
               {hasOutput && (
                 <span className="text-[11px] font-mono tabular-nums text-[#8e8e98]">
                   {targetOutW} × {targetOutH}
