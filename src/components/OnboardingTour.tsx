@@ -203,7 +203,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
             'Preview real 4× sharpness in seconds before processing the full image, and tune Tile Size to balance GPU memory and speed.',
           exampleLabel: 'Example',
           exampleText:
-            'Test a 128×128 or 256×256 crop first, then toggle it off to restore the full canvas. Keep 128px tiles on mobile for GPU stability.',
+            'Test a 128×128 or 256×256 crop first, then select Full image to restore the full canvas. Keep 128px tiles on mobile for GPU stability.',
           icon: <SlidersHorizontal className="w-4 h-4 text-[#8cc71a]" />,
         },
         {
@@ -251,7 +251,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
         description: 'Preview real 4× sharpness in seconds before processing the entire image.',
         exampleLabel: 'Example',
         exampleText:
-          'Test a 128×128 or 256×256 detail crop first, then toggle it off to restore the full canvas.',
+          'Test a 128×128 or 256×256 detail crop first, then select Full image to restore the full canvas.',
         icon: <Crop className="w-4 h-4 text-[#8cc71a]" />,
       },
       {

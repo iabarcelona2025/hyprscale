@@ -886,10 +886,13 @@ export default function App() {
 
   const handleChangeCropSize = useCallback(
     (nextSize: CropSize) => {
-      if (nextSize === cropSize) return;
+      if (!sourceImage || (cropMode && nextSize === cropSize)) return;
       pushUndoSnapshot();
       setCropSize(nextSize);
-      if (!sourceImage) return;
+      if (!cropMode) {
+        setCropMode(true);
+        setEditingCrop(true);
+      }
       setCropRegion((prev) => {
         const width = Math.min(nextSize, sourceImage.width);
         const height = Math.min(nextSize, sourceImage.height);
@@ -908,7 +911,7 @@ export default function App() {
         };
       });
     },
-    [sourceImage, cropSize, pushUndoSnapshot]
+    [sourceImage, cropMode, cropSize, pushUndoSnapshot]
   );
 
   const handleCenterCrop = useCallback(() => {

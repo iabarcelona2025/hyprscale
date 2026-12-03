@@ -473,20 +473,11 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           {/* Quick-Test Crop */}
           <div data-tour="quick-crop" className="space-y-2 pt-0.5">
             <div className="flex items-center justify-between">
-              <HoverTooltip content="Upscale just a selected area to preview the result. Enable Sample, drag the crop box over the details you want to test, then run Upscale 4x.">
-                <label className="inline-flex items-center gap-2 cursor-pointer text-[12px] text-[#e4e4ea]">
-                  <input
-                    type="checkbox"
-                    checked={cropMode}
-                    disabled={isRunning || !hasImage}
-                    onChange={(e) => onToggleCropMode(e.target.checked)}
-                    className="w-3.5 h-3.5 accent-[#8cc71a] rounded-[2px]"
-                  />
-                  <span className="inline-flex items-center gap-1.5">
-                    <Crop className="w-3.5 h-3.5 text-[#c4b5fd]" />
-                    Sample
-                  </span>
-                </label>
+              <HoverTooltip content="Choose a crop size, drag the crop box over the details you want to test, then run Upscale Crop 4×. Select Full image to upscale the whole image.">
+                <span className="inline-flex items-center gap-1.5 text-[12px] text-[#e4e4ea]">
+                  <Crop className="w-3.5 h-3.5 text-[#c4b5fd]" />
+                  Sample
+                </span>
               </HoverTooltip>
               {cropMode && sourceImage && (
                 <button
@@ -508,37 +499,45 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
               )}
             </div>
 
-            {cropMode && (
-              <div className="space-y-2 pl-5">
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#101014] border border-[#26262c] rounded-[4px]">
-                  {CROP_SIZES.map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      disabled={isRunning || !hasImage}
-                      onClick={() => onChangeCropSize(sz)}
-                      className={`py-1 text-[11px] font-mono tabular-nums rounded-[3px] transition-colors whitespace-nowrap ${
-                        cropSize === sz
-                          ? 'bg-[#26262c] text-[#f4f4f6] font-medium'
-                          : 'text-[#8e8e98] hover:text-[#e4e4ea]'
-                      } disabled:opacity-40`}
-                    >
-                      {sz} × {sz}
-                    </button>
-                  ))}
-                </div>
-                {cropRegion && (
-                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#8e8e98]">
-                    <span>
-                      Origin ({cropRegion.x}, {cropRegion.y})
-                    </span>
-                    <span className="text-[#8cc71a]">
-                      → {targetOutW} × {targetOutH}
-                    </span>
-                  </div>
-                )}
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-[#101014] border border-[#26262c] rounded-[4px]">
+                <button
+                  type="button"
+                  disabled={isRunning || !hasImage}
+                  aria-pressed={!cropMode}
+                  onClick={() => { if (cropMode) onToggleCropMode(false); }}
+                  className="py-1.5 text-[11px] whitespace-nowrap rounded-[3px] text-[#8e8e98] aria-pressed:bg-[#26262c] aria-pressed:text-[#f4f4f6] disabled:opacity-40"
+                >
+                  Full image
+                </button>
+                {CROP_SIZES.map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    disabled={isRunning || !hasImage}
+                    aria-pressed={cropMode && cropSize === sz}
+                    onClick={() => onChangeCropSize(sz)}
+                    className={`py-1 text-[11px] font-mono tabular-nums rounded-[3px] transition-colors whitespace-nowrap ${
+                      cropMode && cropSize === sz
+                        ? 'bg-[#26262c] text-[#f4f4f6] font-medium'
+                        : 'text-[#8e8e98] hover:text-[#e4e4ea]'
+                    } disabled:opacity-40`}
+                  >
+                    {sz} × {sz}
+                  </button>
+                ))}
               </div>
-            )}
+              {cropMode && cropRegion && (
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#8e8e98]">
+                  <span>
+                    Origin ({cropRegion.x}, {cropRegion.y})
+                  </span>
+                  <span className="text-[#8cc71a]">
+                    → {targetOutW} × {targetOutH}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
