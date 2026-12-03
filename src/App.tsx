@@ -1294,12 +1294,12 @@ export default function App() {
             <StudioWordmark />
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-y border-[#26262c] bg-[#16161a] px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[#26262c] bg-[#16161a] px-3 py-2">
             <a
               href="https://hyprframe.com/#top"
-              className="group inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] text-[11px] font-medium leading-none text-[#a1a1aa] active:text-[#f4f4f6] active:border-[rgba(140,199,26,0.45)] transition-colors whitespace-nowrap"
+              className="group inline-flex items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#2a2a32] bg-[#131317]/75 px-2.5 py-1.5 text-[11px] leading-none font-medium tracking-[0.01em] text-[#a1a1aa] backdrop-blur-sm transition-colors duration-150 hover:border-[#8cc71a]/45 hover:text-[#f4f4f6] focus-visible:border-[#8cc71a]/45 focus-visible:text-[#f4f4f6] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#8cc71a] active:border-[#8cc71a]/45 active:text-[#f4f4f6]"
             >
-              <ArrowLeft className="w-3 h-3 text-[#a1a1aa] group-active:text-[#8cc71a] shrink-0" />
+              <ArrowLeft aria-hidden="true" className="h-3 w-3 shrink-0 transition-colors duration-150 group-hover:text-[#8cc71a] group-focus-visible:text-[#8cc71a] group-active:text-[#8cc71a]" />
               <span>Back to Web</span>
             </a>
 
@@ -1308,7 +1308,7 @@ export default function App() {
               onClick={() => openMobileDrawer('settings')}
               aria-label={modelStatusLabel}
               title={modelStatusLabel}
-              className="w-8 h-8 rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
+              className="h-[26px] w-[26px] rounded-[4px] bg-[#131317]/75 backdrop-blur-sm border border-[#2a2a32] active:border-[#3c3c48] inline-flex items-center justify-center shrink-0"
             >
               <span className={`w-2.5 h-2.5 rounded-full ${modelStatusDotClass}`} />
             </button>
