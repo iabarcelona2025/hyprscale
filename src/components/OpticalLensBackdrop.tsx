@@ -116,8 +116,6 @@ function generateStrips(cssW: number, cssH: number): {
   let cursor = sMin;
   let prevPaletteIdx = -1;
   let bucketIdx = 0;
-  let totalAnimMs = 0;
-
   while (cursor < sMax) {
     const [minW, maxW] = widthBuckets[bucketIdx % widthBuckets.length];
     bucketIdx += 1;
@@ -140,10 +138,6 @@ function generateStrips(cssW: number, cssH: number): {
     const delayMs = waveDelay + jitterDelay;
     const durationMs = 480 + rand() * 260;
 
-    if (delayMs + durationMs > totalAnimMs) {
-      totalAnimMs = delayMs + durationMs;
-    }
-
     strips.push({
       start: cursor,
       end: cursor + width,
@@ -156,6 +150,18 @@ function generateStrips(cssW: number, cssH: number): {
 
     cursor += width;
   }
+
+  // Keep the existing stagger timings, assigning the earliest to the center.
+  // At mid-height, the slanted coordinates are shifted by half the bar's slant.
+  const center = (cssW + cssH * SLANT_TAN) / 2;
+  const distanceFromCenter = (strip: SlantedStrip) => Math.abs((strip.start + strip.end) / 2 - center);
+  const delays = strips.map((strip) => strip.delayMs).sort((a, b) => a - b);
+  const centerOut = [...strips].sort((a, b) => distanceFromCenter(a) - distanceFromCenter(b));
+  let totalAnimMs = 0;
+  centerOut.forEach((strip, index) => {
+    strip.delayMs = delays[index];
+    totalAnimMs = Math.max(totalAnimMs, strip.delayMs + strip.durationMs);
+  });
 
   return { strips, sMin, sMax: cursor, totalAnimMs };
 }
