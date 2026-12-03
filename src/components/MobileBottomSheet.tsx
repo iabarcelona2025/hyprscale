@@ -588,7 +588,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                     checked={cacheEnabled}
                     disabled={isRunning || isDownloading || webGpuSupported === false}
                     onChange={(e) => onToggleCache(e.target.checked)}
-                    className="w-4 h-4 accent-[#8cc71a] rounded-[2px] bg-[#101014] border border-[#35353f]"
+                    className="w-4 h-4 accent-[#c4b5fd] rounded-[2px] bg-[#101014] border border-[#35353f]"
                   />
                   <span className="flex items-center gap-1.5">
                     <HardDrive className="w-3.5 h-3.5 text-[#8e8e98]" />
@@ -722,7 +722,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                     className="w-4 h-4 accent-[#8cc71a] rounded-[2px]"
                   />
                   <span className="inline-flex items-center gap-1.5">
-                    <Crop className="w-3.5 h-3.5 text-[#8cc71a]" />
+                    <Crop className="w-3.5 h-3.5 text-[#c4b5fd]" />
                     Sample
                   </span>
                 </label>
