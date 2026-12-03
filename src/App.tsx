@@ -1457,7 +1457,7 @@ export default function App() {
             <div
               aria-label="Upscale progress"
               role="region"
-              className="pointer-events-none absolute inset-x-3 bottom-full z-30 mx-auto mb-2 max-w-[272px] space-y-1.5 rounded-[4px] border border-[#32323c] bg-[#16161a] px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
+              className="pointer-events-none absolute inset-x-3 bottom-full z-30 mx-auto mb-2 max-w-[272px] space-y-1 rounded-[4px] border border-[#32323c] bg-[#16161a] px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
             >
               <div className="flex items-center justify-between gap-2 font-mono text-[12px] tabular-nums">
                 <span className="truncate">
