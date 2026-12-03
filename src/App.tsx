@@ -40,6 +40,7 @@ import {
 import {
   BUILTIN_SAMPLES,
   buildExportFilename,
+  formatDuration,
   loadFileToSourceImage,
   loadSampleToSourceImage,
 } from './lib/samples';
@@ -1244,6 +1245,9 @@ export default function App() {
   }, [sourceImage, hasOutput, exportFormat, exportQuality]);
 
   const isRunning = phase === 'running';
+  const mobileProgressPct = telemetry.totalTiles > 0
+    ? Math.max(0, Math.min(100, telemetry.progressPct))
+    : 0;
   const isDownloading = downloadState.active;
   const isModelPreparing =
     (isDownloading || isHydratingCache || isModelLoading) &&
@@ -1443,12 +1447,48 @@ export default function App() {
 
         {/* Sticky Bottom Action Bar */}
         <div
-          className={`shrink-0 bg-[#131317] border-t border-[#24242b] px-3 pt-2.5 pb-2.5 select-none transition-[filter,opacity] duration-300 ease-in-out ${
+          className={`relative shrink-0 bg-[#131317] border-t border-[#24242b] px-3 pt-2.5 pb-2.5 select-none transition-[filter,opacity] duration-300 ease-in-out ${
             isModelPreparing
               ? 'grayscale opacity-45 pointer-events-none'
               : 'grayscale-0 opacity-100'
           }`}
         >
+          {isRunning && (
+            <div
+              aria-label="Upscale progress"
+              role="region"
+              className="pointer-events-none absolute inset-x-3 bottom-full z-30 mb-2 space-y-2.5 rounded-[4px] border border-[#32323c] bg-[#16161a] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
+            >
+              <div className="flex items-center justify-between gap-2 font-mono text-[12px] tabular-nums">
+                <span className="truncate">
+                  {statusText || (telemetry.totalTiles > 0
+                    ? `Tile ${telemetry.completedTiles} / ${telemetry.totalTiles}`
+                    : 'Preparing upscale…')}
+                </span>
+                <span className="shrink-0 font-medium text-[#8cc71a]">{mobileProgressPct}%</span>
+              </div>
+
+              <dl className="grid grid-cols-3 gap-2 text-[11px]">
+                <div>
+                  <dt className="text-[#8e8e98]">Elapsed</dt>
+                  <dd className="font-mono tabular-nums text-[#e4e4ea]">{formatDuration(telemetry.elapsedMs)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[#8e8e98]">Estimated</dt>
+                  <dd className="font-mono tabular-nums text-[#e4e4ea]">
+                    {telemetry.completedTiles > 0 ? formatDuration(telemetry.etaMs) : 'Estimating'}
+                  </dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-[#8e8e98]">Per Tile</dt>
+                  <dd className="font-mono tabular-nums text-[#e4e4ea]">
+                    {telemetry.avgMsPerTile > 0 ? `${Math.round(telemetry.avgMsPerTile)} ms` : '—'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -1476,54 +1516,48 @@ export default function App() {
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                 <span>{cropMode ? 'Upscale Crop 4×' : 'Upscale 4×'}</span>
               </button>
-            ) : (() => {
-              const mobileProgressPct =
-                telemetry.totalTiles > 0
-                  ? Math.max(0, Math.min(100, telemetry.progressPct))
-                  : 0;
-              return (
-                <button
-                  type="button"
-                  data-tour="upscale-action"
-                  disabled={isCancelling}
-                  onClick={handleCancelUpscale}
-                  className={`relative flex-1 h-11 rounded-[4px] overflow-hidden border font-semibold text-[13px] transition-colors whitespace-nowrap ${
-                    isCancelling
-                      ? 'bg-[#241316] border-[#e5484d]/50 opacity-75 cursor-wait'
-                      : 'bg-[#241316] border-[#e5484d]/60 active:border-[#e5484d]'
+            ) : (
+              <button
+                type="button"
+                data-tour="upscale-action"
+                disabled={isCancelling}
+                onClick={handleCancelUpscale}
+                className={`relative flex-1 h-11 rounded-[4px] overflow-hidden border font-semibold text-[13px] transition-colors whitespace-nowrap ${
+                  isCancelling
+                    ? 'bg-[#241316] border-[#e5484d]/50 opacity-75 cursor-wait'
+                    : 'bg-[#241316] border-[#e5484d]/60 active:border-[#e5484d]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-y-0 left-0 transition-[width,background-color] duration-[180ms] ease-linear ${
+                    isCancelling ? 'bg-[#e5484d]/35' : 'bg-[#e5484d]/85'
                   }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-y-0 left-0 transition-[width,background-color] duration-[180ms] ease-linear ${
-                      isCancelling ? 'bg-[#e5484d]/35' : 'bg-[#e5484d]/85'
-                    }`}
-                    style={{ width: `${mobileProgressPct}%` }}
-                  />
-                  {isCancelling ? (
+                  style={{ width: `${mobileProgressPct}%` }}
+                />
+                {isCancelling ? (
+                  <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#ff8a8e]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>Cancelling...</span>
+                  </span>
+                ) : (
+                  <>
                     <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#ff8a8e]">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                      <span>Cancelling...</span>
+                      <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span>Cancel</span>
                     </span>
-                  ) : (
-                    <>
-                      <span className="relative z-10 inline-flex items-center justify-center gap-2 w-full h-full px-4 text-[#ff8a8e]">
-                        <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                        <span>Cancel</span>
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        style={{ clipPath: `inset(0 ${100 - mobileProgressPct}% 0 0)` }}
-                        className="pointer-events-none absolute inset-0 z-20 inline-flex items-center justify-center gap-2 px-4 text-[#ffffff] transition-[clip-path] duration-[180ms] ease-linear"
-                      >
-                        <Square className="w-3.5 h-3.5 fill-current shrink-0" />
-                        <span>Cancel</span>
-                      </span>
-                    </>
-                  )}
+                    <span
+                      aria-hidden="true"
+                      style={{ clipPath: `inset(0 ${100 - mobileProgressPct}% 0 0)` }}
+                      className="pointer-events-none absolute inset-0 z-20 inline-flex items-center justify-center gap-2 px-4 text-[#ffffff] transition-[clip-path] duration-[180ms] ease-linear"
+                    >
+                      <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span>Cancel</span>
+                    </span>
+                  </>
+                )}
                 </button>
-              );
-            })()}
+            )}
 
             <button
               type="button"
@@ -1574,8 +1608,6 @@ export default function App() {
           onChangeCropSize={handleChangeCropSize}
           onCenterCrop={handleCenterCrop}
           phase={phase}
-          telemetry={telemetry}
-          statusText={statusText}
           engineError={engineError}
           hasOutput={hasOutput}
           onDismissError={() => setEngineError(null)}

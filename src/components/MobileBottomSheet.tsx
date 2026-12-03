@@ -18,14 +18,13 @@ import type {
   EngineError,
   ExportFormat,
   InferencePhase,
-  InferenceTelemetry,
   ModelDownloadState,
   ModelMeta,
   SourceImageData,
   TileOverlap,
   TileSize,
 } from '../types/upscaler';
-import { buildExportFilename, formatBytesMb, formatDuration } from '../lib/samples';
+import { buildExportFilename, formatBytesMb } from '../lib/samples';
 import { SCALE_FACTOR } from '../lib/onnxEngine';
 import { InfoTooltip } from './InfoTooltip';
 
@@ -67,8 +66,6 @@ interface MobileBottomSheetProps {
 
   // Telemetry & errors
   phase: InferencePhase;
-  telemetry: InferenceTelemetry;
-  statusText: string | null;
   engineError: EngineError | null;
   hasOutput: boolean;
   onDismissError: () => void;
@@ -117,8 +114,6 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   onChangeCropSize,
   onCenterCrop,
   phase,
-  telemetry,
-  statusText,
   engineError,
   hasOutput,
   onDismissError,
@@ -171,8 +166,6 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   const targetOutW = targetInputW * SCALE_FACTOR;
   const targetOutH = targetInputH * SCALE_FACTOR;
 
-  const progressPct =
-    telemetry.totalTiles > 0 ? Math.max(0, Math.min(100, telemetry.progressPct)) : 0;
 
   const exportFilename = buildExportFilename(sourceImage, exportFormat);
 
@@ -783,96 +776,40 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             </div>
           </section>
 
-          {/* 3. Live Telemetry / Error Box (when active) */}
-          {((isRunning || phase === 'completed' || phase === 'cancelled') &&
-            telemetry.totalTiles > 0) ||
-          engineError ? (
+          {/* 3. Error & Recovery */}
+          {engineError && (
             <section className="p-4 space-y-3">
-              {(isRunning || phase === 'completed' || phase === 'cancelled') &&
-                telemetry.totalTiles > 0 && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[12px] font-mono tabular-nums">
-                      <span className="text-[#f4f4f6] truncate">
-                        {isRunning && statusText
-                          ? statusText
-                          : `Tile ${telemetry.completedTiles} / ${telemetry.totalTiles}`}
-                      </span>
-                      <span className="text-[#8cc71a] font-medium shrink-0">{progressPct}%</span>
-                    </div>
-
-                    <div className="w-full h-1.5 bg-[#26262c] rounded-[2px] overflow-hidden">
-                      <div
-                        className={`h-full transition-[width] duration-[180ms] ease-linear ${
-                          phase === 'cancelled' ? 'bg-[#e5a00d]' : 'bg-[#8cc71a]'
-                        }`}
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 pt-0.5 text-[11px]">
-                      <div>
-                        <span className="text-[#8e8e98] block">Elapsed</span>
-                        <span className="font-mono tabular-nums text-[#e4e4ea]">
-                          {formatDuration(telemetry.elapsedMs)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[#8e8e98] block">Estimated</span>
-                        <span className="font-mono tabular-nums text-[#e4e4ea]">
-                          {isRunning
-                            ? telemetry.completedTiles > 0
-                              ? formatDuration(telemetry.etaMs)
-                              : 'Estimating'
-                            : phase === 'completed'
-                              ? 'Done'
-                              : 'Stopped'}
-                        </span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-[#8e8e98] block">Per Tile</span>
-                        <span className="font-mono tabular-nums text-[#e4e4ea]">
-                          {telemetry.avgMsPerTile > 0
-                            ? `${Math.round(telemetry.avgMsPerTile)} ms`
-                            : '—'}
-                        </span>
-                      </div>
-                    </div>
+              <div className="p-3 rounded-[4px] bg-[#e5484d]/10 border border-[#e5484d]/35 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#ff8a8e]">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{engineError.title}</span>
                   </div>
-                )}
-
-              {engineError && (
-                <div className="p-3 rounded-[4px] bg-[#e5484d]/10 border border-[#e5484d]/35 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#ff8a8e]">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{engineError.title}</span>
-                    </div>
+                  <button
+                    type="button"
+                    onClick={onDismissError}
+                    className="text-[11px] text-[#8e8e98] active:text-[#f4f4f6]"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#e4c2c4] leading-relaxed">
+                  {engineError.message}
+                </p>
+                {engineError.suggestLowerTile && tileSize !== 128 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
                     <button
                       type="button"
-                      onClick={onDismissError}
-                      className="text-[11px] text-[#8e8e98] active:text-[#f4f4f6]"
+                      onClick={onQuickRecoverTile128}
+                      className="px-3 py-1.5 text-[11px] font-medium rounded-[3px] bg-[#26262c] active:bg-[#32323a] text-[#f4f4f6] transition-colors"
                     >
-                      Dismiss
+                      Use 128 px tiles
                     </button>
                   </div>
-                  <p className="text-[11px] text-[#e4c2c4] leading-relaxed">
-                    {engineError.message}
-                  </p>
-                  {engineError.suggestLowerTile && tileSize !== 128 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={onQuickRecoverTile128}
-                        className="px-3 py-1.5 text-[11px] font-medium rounded-[3px] bg-[#26262c] active:bg-[#32323a] text-[#f4f4f6] transition-colors"
-                      >
-                        Use 128 px tiles
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </section>
-          ) : null}
+          )}
             </>
           )}
 
