@@ -67,6 +67,7 @@
 
 /* Match the responsive height of the CLB brand header. */
 .studio-brand-bar {
+  container-type: inline-size;
   --studio-brand-height: clamp(62.3px, calc(45.5px + 1.68vw), 71.9px);
   height: var(--studio-brand-height);
 }
@@ -83,7 +84,8 @@
   align-items: center;
   gap: 0.3em;
   color: #e4e4ea;
-  font: 600 clamp(16.478px, 1.6478vw, 25.894px)/1.2 "Montserrat", sans-serif;
+  font: 600 25.894px/1.2 "Montserrat", sans-serif;
+  font-size: min(25.894px, 10cqi);
   letter-spacing: 0.04em;
 }
 
