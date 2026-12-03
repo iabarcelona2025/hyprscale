@@ -65,14 +65,33 @@
     -10px 0;
 }
 
-/* Match the responsive height of the CLB brand header. Keep the extra space below the logo. */
+/* Match the responsive height of the CLB brand header. */
 .studio-brand-bar {
   --studio-brand-height: clamp(62.3px, calc(45.5px + 1.68vw), 71.9px);
   height: var(--studio-brand-height);
-  padding-bottom: calc(var(--studio-brand-height) - 48px);
 }
 
-/* HYPR SCALE brand wordmark cast shadow and subtle floor reflection */
+.studio-wordmark {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.studio-wordmark-title {
+  color: #e4e4ea;
+  font: 600 clamp(14px, 1.4vw, 22px)/1.2 "Montserrat", sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.studio-wordmark-subtitle {
+  color: #a1a1aa;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+
+/* HYPR SCALE wordmark shadows */
 
 .studio-brand-shadow-hypr {
   text-shadow:
@@ -86,24 +105,6 @@
     0 2px 3px rgba(0, 0, 0, 0.92),
     0 5px 12px rgba(0, 0, 0, 0.78),
     0 0 10px rgba(212, 212, 216, 0.14);
-}
-
-.studio-brand-reflection {
-  transform-origin: bottom center;
-  transform: translateY(-0.205em) scaleY(-0.56);
-  filter: blur(0.65px) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
-  -webkit-mask-image: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.42) 0%,
-    rgba(0, 0, 0, 0.2) 48%,
-    transparent 82%
-  );
-  mask-image: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.42) 0%,
-    rgba(0, 0, 0, 0.2) 48%,
-    transparent 82%
-  );
 }
 
 /* Crisp studio range input */

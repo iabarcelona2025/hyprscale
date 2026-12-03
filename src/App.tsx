@@ -14,6 +14,7 @@ import { ViewportStage } from './components/ViewportStage';
 import { MobileBottomSheet, type MobileDrawerMode } from './components/MobileBottomSheet';
 import { OnboardingTour } from './components/OnboardingTour';
 import { OpticalLensBackdrop } from './components/OpticalLensBackdrop';
+import { StudioWordmark } from './components/StudioWordmark';
 import { isInitialMobileViewport, useIsMobile } from './hooks/useIsMobile';
 import {
   clearModelCache,
@@ -1290,42 +1291,7 @@ export default function App() {
         <header className="relative overflow-hidden studio-brand-bar px-3 bg-[#121216] border-b border-[#26262c] flex items-center justify-between gap-2 shrink-0 select-none">
           <OpticalLensBackdrop />
 
-          <div
-            aria-label="HYPR SCALE"
-            className="relative z-10 inline-flex items-baseline gap-[7px] text-[17.5px] leading-none whitespace-nowrap shrink-0"
-            style={{ fontFamily: "'Montserrat', sans-serif" }}
-          >
-            {/* Subtle reflected shadow cast onto the slanted backdrop below */}
-            <div
-              aria-hidden="true"
-              className="studio-brand-reflection pointer-events-none select-none absolute bottom-0 left-0 inline-flex items-baseline gap-[7px] leading-none whitespace-nowrap"
-            >
-              <span className="leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a]">
-                HYPR
-              </span>
-              <span className="isolate inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8]">
-                <span className="relative inline-block z-[5] scale-letter-first text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
-                <span className="relative inline-block z-[4] scale-letter-emerge text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318', animationDelay: '240ms' }}>C</span>
-                <span className="relative inline-block z-[3] scale-letter-emerge text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336', animationDelay: '340ms' }}>A</span>
-                <span className="relative inline-block z-[2] scale-letter-emerge text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354', animationDelay: '440ms' }}>L</span>
-                <span className="relative inline-block z-[1] scale-letter-emerge text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372', animationDelay: '540ms' }}>E</span>
-              </span>
-            </div>
-
-            <span className="relative z-10 leading-none uppercase font-semibold italic tracking-[0.08em] text-[#8cc71a] studio-brand-shadow-hypr">
-              HYPR
-            </span>
-            <span
-              aria-hidden="true"
-              className="relative z-10 isolate inline-flex items-baseline gap-[0.08em] leading-none uppercase not-italic text-[#d4d4d8] studio-brand-shadow-scale"
-            >
-              <span className="relative inline-block z-[5] scale-letter-first text-[0.72em] leading-none" style={{ fontWeight: 300, fontVariationSettings: '"wght" 300' }}>S</span>
-              <span className="relative inline-block z-[4] scale-letter-emerge text-[0.84em] leading-none" style={{ fontWeight: 318, fontVariationSettings: '"wght" 318', animationDelay: '240ms' }}>C</span>
-              <span className="relative inline-block z-[3] scale-letter-emerge text-[0.96em] leading-none" style={{ fontWeight: 336, fontVariationSettings: '"wght" 336', animationDelay: '340ms' }}>A</span>
-              <span className="relative inline-block z-[2] scale-letter-emerge text-[1.08em] leading-none" style={{ fontWeight: 354, fontVariationSettings: '"wght" 354', animationDelay: '440ms' }}>L</span>
-              <span className="relative inline-block z-[1] scale-letter-emerge text-[1.22em] leading-none" style={{ fontWeight: 372, fontVariationSettings: '"wght" 372', animationDelay: '540ms' }}>E</span>
-            </span>
-          </div>
+          <StudioWordmark />
 
           <div className="relative z-10 flex items-center gap-2 shrink-0">
             <a
