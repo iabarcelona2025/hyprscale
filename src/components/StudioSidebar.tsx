@@ -197,7 +197,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
       </div>
 
       {/* Back to Web Bar */}
-      <div className="px-4 py-2 border-y border-[#26262c] shrink-0">
+      <div className="px-3 py-2 border-y border-[#26262c] shrink-0">
         <a
           href="https://hyprframe.com/#top"
           className="group inline-flex items-center gap-1.5 px-[10px] py-[5px] rounded-[4px] bg-[#16161b] border border-[#2a2a32] text-[12px] font-medium leading-none text-[#a1a1aa] hover:text-[#f4f4f6] focus-visible:text-[#f4f4f6] hover:border-[rgba(140,199,26,0.45)] focus-visible:border-[rgba(140,199,26,0.45)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#8cc71a] transition-colors duration-150"
