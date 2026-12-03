@@ -468,12 +468,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   <AlertTriangle className="w-3 h-3 shrink-0" />
                   WebGPU required
                 </span>
-              ) : isSessionReady ? (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono font-medium rounded-[3px] border whitespace-nowrap bg-[#8cc71a]/12 text-[#8cc71a] border-[#8cc71a]/35">
-                  <Cpu className="w-3 h-3 shrink-0" />
-                  WebGPU · NCHW
-                </span>
-              ) : isDownloading ? (
+              ) : isSessionReady ? null : isDownloading ? (
                 <span className="text-[11px] font-mono text-[#8cc71a]">Downloading</span>
               ) : (
                 <span className="text-[11px] font-mono text-[#8e8e98]">No model</span>
@@ -551,11 +546,19 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                     </p>
                   </div>
                 ) : modelMeta ? (
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#8cc71a] shrink-0" />
-                    <span className="text-[13px] font-medium text-[#f4f4f6] leading-none">
-                      Model ready
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#8cc71a] shrink-0" />
+                      <span className="text-[13px] font-medium text-[#f4f4f6] leading-none">
+                        Model ready
+                      </span>
+                    </div>
+                    {isSessionReady && (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono font-medium rounded-[3px] border ml-auto shrink-0 whitespace-nowrap bg-[#8cc71a]/12 text-[#8cc71a] border-[#8cc71a]/35">
+                        <Cpu className="w-3 h-3 shrink-0" />
+                        WebGPU · NCHW
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-2">
