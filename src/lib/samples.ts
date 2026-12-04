@@ -25,14 +25,6 @@ export const BUILTIN_SAMPLES: SamplePreset[] = [
     targetHeight: 384,
     url: './src/assets/images/sample_botanical_fern_1796172991390.jpg',
   },
-  {
-    id: 'portrait',
-    label: 'Portrait',
-    detailNote: '384 × 512 · Skin & hair',
-    targetWidth: 384,
-    targetHeight: 512,
-    url: './src/assets/images/sample_portrait.jpg',
-  },
 ];
 
 export function stripExtension(filename: string): string {

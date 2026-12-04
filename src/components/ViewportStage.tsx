@@ -949,10 +949,10 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                   </button>
                 </div>
 
-                {/* Built-in Samples */}
+                {/* Built-in Samples (Compact 3-Column Grid) */}
                 <div className="space-y-2">
                   <p className="text-[11px] font-medium text-[#8e8e98]">Built-in samples</p>
-                  <div className="grid grid-cols-2 gap-2 min-[450px]:grid-cols-4">
+                  <div className="grid grid-cols-3 gap-2">
                     {BUILTIN_SAMPLES.map((sample) => (
                       <button
                         key={sample.id}
@@ -1051,7 +1051,7 @@ export const ViewportStage: React.FC<ViewportStageProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 min-[1100px]:grid-cols-4">
+              <div className="grid grid-cols-3 gap-3">
                 {BUILTIN_SAMPLES.map((sample) => (
                   <button
                     key={sample.id}
