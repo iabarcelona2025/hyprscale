@@ -95,7 +95,9 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, ela
       const originY = HEIGHT / 2 + offsetY * 0.43;
       const x = mix(snap(originX), targetX, travel);
       const y = mix(snap(originY), targetY, travel);
-      const pixel = row % 3 === 0 ? 7 : 6;
+      // Start coarser near the center, then refine as each pixel travels outward.
+      const grain = mix(10.5, 4, strip.distance) + (row % 3 === 0 ? 1 : 0);
+      const pixel = grain * mix(1, 0.68, travel);
       const w = mix(pixel, strip.width + 0.12, detail);
       const h = mix(pixel, step + 0.35, detail);
       const shear = SLANT * release * h / 2;
