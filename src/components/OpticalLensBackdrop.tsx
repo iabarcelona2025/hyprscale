@@ -9,8 +9,6 @@ const BASE_COLOR = '#0f0f0f';
 const TONES = [17, 22, 28, 34, 41, 25] as const;
 const WIDTH_RANGES = [[8, 13], [15, 22], [24, 34], [10, 16], [18, 28]] as const;
 const ROWS = 7;
-// Preserve the original background cue relative to the letter entrance.
-const START_DELAY_MS = 820;
 const SETTLED_MS = 1570;
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -126,7 +124,6 @@ export function OpticalLensBackdrop() {
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let elapsed = motion.matches ? SETTLED_MS : 0;
-    let timer: number | undefined;
     let raf: number | undefined;
 
     function repaint() {
@@ -142,24 +139,21 @@ export function OpticalLensBackdrop() {
     }
 
     function stop() {
-      if (timer !== undefined) window.clearTimeout(timer);
       if (raf !== undefined) window.cancelAnimationFrame(raf);
-      timer = raf = undefined;
+      raf = undefined;
     }
 
     repaint();
     if (!motion.matches) {
-      timer = window.setTimeout(() => {
-        timer = undefined;
-        const start = performance.now();
-        function tick(now: number) {
-          raf = undefined;
-          elapsed = Math.min(SETTLED_MS, now - start);
-          repaint();
-          if (elapsed < SETTLED_MS) raf = window.requestAnimationFrame(tick);
-        }
-        raf = window.requestAnimationFrame(tick);
-      }, START_DELAY_MS);
+      // Both headers mount the backdrop only once the model session is ready.
+      const start = performance.now();
+      function tick(now: number) {
+        raf = undefined;
+        elapsed = Math.min(SETTLED_MS, now - start);
+        repaint();
+        if (elapsed < SETTLED_MS) raf = window.requestAnimationFrame(tick);
+      }
+      raf = window.requestAnimationFrame(tick);
     }
 
     const onReducedMotion = () => {

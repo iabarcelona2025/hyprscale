@@ -1300,7 +1300,7 @@ export default function App() {
         {/* Mobile Brand Header */}
         <header className="shrink-0 select-none">
           <div className="relative studio-brand-bar flex items-center justify-center overflow-hidden bg-[#121216] px-3">
-            <OpticalLensBackdrop />
+            {isSessionReady && <OpticalLensBackdrop />}
             <StudioWordmark />
           </div>
 
